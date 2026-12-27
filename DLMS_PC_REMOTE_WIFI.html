@@ -1,0 +1,2614 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DLMS IIR BASIC — XTA Style WebView Controller</title>
+<style>
+  :root {
+    --metal-hi: #f2f4f7;
+    --metal-mid: #cfd4da;
+    --metal-lo: #9ea5ae;
+    --metal-dark: #5c636d;
+    --bevel-light: #ffffff;
+    --bevel-dark: #4b525a;
+    --ink-dark: #141920;
+    --ink-muted: #39414a;
+    --cyan: #18e2ff;
+    --cyan-deep: #0097b2;
+    --cyan-glow: rgba(24, 226, 255, 0.72);
+    --amber: #ffb020;
+    --red: #ff3b30;
+    --green: #1ed760;
+    --panel-bg: #d9dde2;
+    --well-bg: #1e2228;
+    --well-input: #f8fafc;
+    --graph-bg: #050709;
+    --graph-grid: #232a33;
+    --graph-grid-major: #36414f;
+    --xta-blue: #1e2470;
+    --font-ui: "Segoe UI", "Inter", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    --font-mono: "Consolas", "SFMono-Regular", ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #14171c;
+    color: var(--ink-dark);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    line-height: 1.25;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Brushed Aluminum Rack Chassis */
+  .chassis {
+    max-width: 1280px;
+    margin: 8px auto;
+    padding: 8px;
+    border-radius: 6px;
+    background:
+      repeating-linear-gradient(
+        0deg,
+        rgba(255,255,255,0.09) 0px,
+        rgba(255,255,255,0.09) 1px,
+        rgba(0,0,0,0.04) 1px,
+        rgba(0,0,0,0.04) 2px
+      ),
+      linear-gradient(180deg, #e5e8ec 0%, #c8cdd4 18%, #e2e5e9 46%, #b5bcc4 82%, #ced3d9 100%);
+    border-top: 2px solid #ffffff;
+    border-left: 2px solid #e6eaee;
+    border-right: 2px solid #596069;
+    border-bottom: 2px solid #3c4249;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.85);
+  }
+
+  /* Top Control Deck (mirrors XTA DC1048 upper faceplate) */
+  .top-deck {
+    display: grid;
+    grid-template-columns: 315px 195px 1fr;
+    gap: 8px;
+    align-items: stretch;
+    margin-bottom: 8px;
+  }
+
+  @media (max-width: 1080px) {
+    .top-deck {
+      grid-template-columns: 1fr 1fr;
+    }
+    .peq-bay {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 680px) {
+    .chassis { margin: 0; border-radius: 0; padding: 5px; }
+    .top-deck { grid-template-columns: 1fr; }
+  }
+
+  /* Recessed Metal Bevel Box */
+  .metal-box {
+    background:
+      repeating-linear-gradient(
+        0deg,
+        rgba(255,255,255,0.07) 0px,
+        rgba(255,255,255,0.07) 1px,
+        rgba(0,0,0,0.03) 1px,
+        rgba(0,0,0,0.03) 2px
+      ),
+      linear-gradient(180deg, #dcdfe4 0%, #c6cbd2 100%);
+    border-top: 1px solid #5f6670;
+    border-left: 1px solid #5f6670;
+    border-right: 1px solid #ffffff;
+    border-bottom: 1px solid #ffffff;
+    box-shadow: inset 1px 1px 2px rgba(0,0,0,0.22);
+    border-radius: 3px;
+    padding: 6px;
+  }
+
+  /* Left Brand + Device + Nav Tabs + Channel LEDs */
+  .left-bay {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 1px 2px;
+  }
+
+  .brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .brand-logo-text {
+    font-weight: 900;
+    font-style: italic;
+    font-size: 23px;
+    letter-spacing: -1px;
+    color: var(--xta-blue);
+    text-shadow: 0 1px 0 rgba(255,255,255,0.85);
+    line-height: 1;
+  }
+  .brand-sub {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+  }
+  .brand-sub strong {
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    color: #1f2937;
+  }
+  .brand-sub span {
+    font-size: 7.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #4b5563;
+  }
+
+  .wifi-btn {
+    cursor: pointer;
+    border-radius: 3px;
+    border: 1px solid #3c434d;
+    border-top-color: #6b7280;
+    background: linear-gradient(180deg, #374151 0%, #1f2937 100%);
+    color: #e5e7eb;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    letter-spacing: 0.3px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 1px 2px rgba(0,0,0,0.3);
+    transition: all 0.12s ease;
+    white-space: nowrap;
+  }
+  .wifi-btn:hover { filter: brightness(1.15); }
+  .wifi-btn.connected {
+    background: linear-gradient(180deg, #0b5d69 0%, #073840 100%);
+    border-color: #18e2ff;
+    color: #e0fbff;
+    box-shadow: 0 0 8px rgba(24, 226, 255, 0.45), inset 0 1px 0 rgba(255,255,255,0.25);
+  }
+  .wifi-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #6b7280;
+    box-shadow: inset 0 1px 1px rgba(0,0,0,0.6);
+  }
+  .wifi-btn.connected .wifi-dot {
+    background: #18e2ff;
+    box-shadow: 0 0 6px #18e2ff, 0 0 10px #18e2ff;
+  }
+  .wifi-btn.demo .wifi-dot {
+    background: var(--amber);
+    box-shadow: 0 0 5px rgba(255,176,32,0.8);
+  }
+
+  .device-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    background: linear-gradient(180deg, #e7eaef 0%, #c9cfd6 100%);
+    border-top: 1px solid #ffffff;
+    border-left: 1px solid #ffffff;
+    border-right: 1px solid #596069;
+    border-bottom: 1px solid #596069;
+    border-radius: 2px;
+  }
+  .device-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    color: #111827;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.8);
+  }
+  .device-preset-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    background: #1e242c;
+    color: var(--cyan);
+    padding: 2px 6px;
+    border-radius: 2px;
+    border: 1px solid #4b5563;
+  }
+
+  /* XTA Beveled Tab Buttons */
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+  }
+  .tab-btn {
+    cursor: pointer;
+    border-radius: 3px;
+    padding: 5px 2px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #f3f4f6;
+    text-shadow: 0 1px 1px rgba(0,0,0,0.85);
+    background: linear-gradient(180deg, #626b75 0%, #3d444c 52%, #2c3138 100%);
+    border-top: 1px solid #8a94a0;
+    border-left: 1px solid #757f8a;
+    border-right: 1px solid #1f2429;
+    border-bottom: 1px solid #171b20;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    transition: all 0.1s ease;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { filter: brightness(1.12); }
+  .tab-btn.active {
+    color: #0b2429;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.65);
+    background: linear-gradient(180deg, #d7f9ff 0%, #6ce8fa 48%, #2dc5dc 100%);
+    border-top: 1px solid #ffffff;
+    border-left: 1px solid #b8f6ff;
+    border-right: 1px solid #0e7490;
+    border-bottom: 1px solid #0c586e;
+    box-shadow: 0 0 8px rgba(24, 226, 255, 0.55), inset 0 1px 0 rgba(255,255,255,0.85);
+  }
+
+  /* Channel LED Selector Panel */
+  .channel-panel {
+    background: linear-gradient(180deg, #747d87 0%, #586069 100%);
+    border-top: 1px solid #3d434a;
+    border-left: 1px solid #3d434a;
+    border-right: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e5e7eb;
+    border-radius: 3px;
+    padding: 5px 8px 7px;
+    color: #f3f4f6;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 1;
+    min-height: 78px;
+  }
+  .channel-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #f1f5f9;
+    text-shadow: 0 1px 1px rgba(0,0,0,0.6);
+    margin-bottom: 4px;
+  }
+  .channel-active-label {
+    color: #b8f6ff;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+  }
+  .led-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 6px;
+    padding: 2px 0;
+  }
+  .led-ch-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .led-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid #2c3138;
+    background: radial-gradient(circle at 35% 30%, #b8c2cc 0%, #6b7682 48%, #343b42 100%);
+    box-shadow: inset 0 1px 2px rgba(255,255,255,0.45), 0 1px 2px rgba(0,0,0,0.6);
+    transition: all 0.12s ease;
+    position: relative;
+  }
+  .led-ch-wrap.active .led-btn {
+    border-color: #0e4a56;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #7cf4ff 32%, #00c8e6 68%, #006a7c 100%);
+    box-shadow: 0 0 10px var(--cyan-glow), 0 0 18px rgba(24,226,255,0.45), inset 0 1px 2px rgba(255,255,255,0.9);
+  }
+  .led-ch-wrap.muted .led-btn::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffb3b3 0%, #ff3b30 60%, #7f1d1d 100%);
+    box-shadow: 0 0 7px rgba(255,59,48,0.9);
+  }
+  .led-lbl {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #e5e7eb;
+    text-shadow: 0 1px 1px rgba(0,0,0,0.7);
+    text-align: center;
+    max-width: 62px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .channel-quick-actions {
+    display: flex;
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .mini-btn {
+    cursor: pointer;
+    flex: 1;
+    border-radius: 2px;
+    border: 1px solid #2b3036;
+    border-top-color: #9ca3af;
+    background: linear-gradient(180deg, #525962 0%, #343a42 100%);
+    color: #f3f4f6;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 3px 5px;
+    text-align: center;
+    transition: all 0.1s;
+  }
+  .mini-btn:hover { filter: brightness(1.15); }
+  .mini-btn.danger-on {
+    background: linear-gradient(180deg, #ff5e57 0%, #b91c1c 100%);
+    border-color: #fca5a5;
+    color: #fff;
+    box-shadow: 0 0 6px rgba(255,59,48,0.65);
+  }
+  .mini-btn.amber-on {
+    background: linear-gradient(180deg, #fbbf24 0%, #b45309 100%);
+    border-color: #fde68a;
+    color: #1c1917;
+    box-shadow: 0 0 6px rgba(251,191,36,0.55);
+  }
+  .mini-btn.cyan-on {
+    background: linear-gradient(180deg, #a5f3fc 0%, #0891b2 100%);
+    border-color: #cffafe;
+    color: #083344;
+    box-shadow: 0 0 6px rgba(24,226,255,0.5);
+  }
+
+  /* Center Crossover / Preset Bay */
+  .xover-bay {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 5px;
+  }
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .field-label {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #1f2937;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.7);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Hardware White/LCD Recessed Inputs & Selects */
+  .hw-input, .hw-select {
+    width: 100%;
+    height: 22px;
+    padding: 0 5px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: #111827;
+    background: linear-gradient(180deg, #e9edf2 0%, #ffffff 30%, #f3f6f9 100%);
+    border-top: 1px solid #4b5563;
+    border-left: 1px solid #4b5563;
+    border-right: 1px solid #ffffff;
+    border-bottom: 1px solid #ffffff;
+    border-radius: 2px;
+    outline: none;
+    text-align: center;
+  }
+  .hw-input:focus, .hw-select:focus {
+    border-color: #0891b2;
+    box-shadow: 0 0 0 1px var(--cyan);
+  }
+  .hw-select {
+    text-align: left;
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    cursor: pointer;
+  }
+
+  .step-row {
+    display: grid;
+    grid-template-columns: 20px 1fr 20px;
+    gap: 2px;
+  }
+  .step-btn {
+    cursor: pointer;
+    height: 22px;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 900;
+    color: #111827;
+    background: linear-gradient(180deg, #f3f4f6 0%, #c4cbd3 100%);
+    border-top: 1px solid #ffffff;
+    border-left: 1px solid #ffffff;
+    border-right: 1px solid #4b5563;
+    border-bottom: 1px solid #4b5563;
+    border-radius: 2px;
+    line-height: 1;
+  }
+  .step-btn:active {
+    background: linear-gradient(180deg, #b8c0c8 0%, #dce1e6 100%);
+  }
+
+  /* Right 7-Band PEQ Table (mirrors XTA DC1048 right grid) */
+  .peq-bay {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  .peq-head-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 2px;
+  }
+  .peq-head-bar span {
+    font-size: 10px;
+    font-weight: 800;
+    color: #1f2937;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.75);
+  }
+  .peq-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    min-width: 470px;
+  }
+  .peq-table th {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: #1e293b;
+    text-align: center;
+    padding: 2px 3px 3px;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.7);
+  }
+  .peq-table td {
+    padding: 1.5px 2px;
+    vertical-align: middle;
+  }
+  .peq-row {
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .peq-row.selected td {
+    background: rgba(24, 226, 255, 0.22);
+  }
+  .band-num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 10.5px;
+    color: #111827;
+    height: 21px;
+  }
+  .peq-row.selected .band-num {
+    color: #0e7490;
+  }
+  .peq-cell-input {
+    height: 21px;
+    font-size: 10.5px;
+  }
+  .peq-type-pill {
+    height: 21px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #1e293b;
+    background: linear-gradient(180deg, #eff2f5 0%, #d4dae0 100%);
+    border-top: 1px solid #596069;
+    border-left: 1px solid #596069;
+    border-right: 1px solid #ffffff;
+    border-bottom: 1px solid #ffffff;
+    border-radius: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .peq-led {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    margin: 0 auto;
+    border: 1px solid #2b3036;
+    background: radial-gradient(circle at 35% 30%, #e0f2fe 0%, #64748b 55%, #1e293b 100%);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.5);
+    cursor: pointer;
+  }
+  .peq-led.active {
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #7cf4ff 35%, #00c8e6 72%, #005b6b 100%);
+    box-shadow: 0 0 6px var(--cyan-glow);
+  }
+  .peq-led.bypassed {
+    background: radial-gradient(circle at 35% 30%, #fed7aa 0%, #f59e0b 65%, #78350f 100%);
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.75);
+  }
+
+  /* Bottom Graph Container (XTA DC1048 black CRT oscilloscope feel) */
+  .graph-frame {
+    position: relative;
+    background: var(--graph-bg);
+    border-top: 2px solid #2f353d;
+    border-left: 2px solid #2f353d;
+    border-right: 2px solid #f8fafc;
+    border-bottom: 2px solid #f8fafc;
+    border-radius: 3px;
+    padding: 4px;
+    box-shadow: inset 0 0 22px rgba(0,0,0,0.95);
+  }
+  .graph-toolbar {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    z-index: 4;
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .graph-chip {
+    cursor: pointer;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 2px;
+    border: 1px solid #3f4b5b;
+    background: rgba(15, 23, 34, 0.85);
+    color: #94a3b8;
+    transition: all 0.12s;
+  }
+  .graph-chip:hover { color: #e2e8f0; border-color: #64748b; }
+  .graph-chip.on {
+    color: #e0fbff;
+    border-color: var(--cyan);
+    background: rgba(0, 126, 148, 0.45);
+    box-shadow: 0 0 7px rgba(24,226,255,0.4);
+  }
+  .graph-readout {
+    position: absolute;
+    top: 8px;
+    left: 48px;
+    z-index: 4;
+    pointer-events: none;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: #cbd5e1;
+    background: rgba(5, 8, 12, 0.72);
+    border: 1px solid #26303d;
+    padding: 2px 7px;
+    border-radius: 2px;
+  }
+  #eqCanvas {
+    display: block;
+    width: 100%;
+    height: 310px;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  @media (max-width: 680px) {
+    #eqCanvas { height: 245px; }
+    .graph-readout { display: none; }
+  }
+
+  /* Secondary Views (Mixer, Dynamics, Presets/Tone) */
+  .view-panel { display: none; }
+  .view-panel.active { display: block; }
+
+  .mixer-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+  @media (max-width: 980px) {
+    .mixer-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .mixer-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .strip {
+    background: linear-gradient(180deg, #dce1e7 0%, #bcc3cc 100%);
+    border-top: 1px solid #ffffff;
+    border-left: 1px solid #ffffff;
+    border-right: 1px solid #4f5761;
+    border-bottom: 1px solid #4f5761;
+    border-radius: 3px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .strip.is-input {
+    background: linear-gradient(180deg, #d7e3eb 0%, #b3c4d1 100%);
+  }
+  .strip-hdr {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .strip-tag {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #334155;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .gr-led {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #334155;
+    border: 1px solid #0f172a;
+  }
+  .gr-led.on {
+    background: #ff3b30;
+    box-shadow: 0 0 7px #ff3b30;
+  }
+  .meter-track {
+    height: 11px;
+    background: #0b0f14;
+    border-radius: 2px;
+    border: 1px solid #475569;
+    overflow: hidden;
+    position: relative;
+  }
+  .meter-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #16a34a 0%, #22c55e 65%, #facc15 84%, #ef4444 100%);
+    transition: width 0.08s linear;
+  }
+  .fader-val {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+    background: #1a1f26;
+    color: var(--cyan);
+    padding: 2px 4px;
+    border-radius: 2px;
+  }
+  input[type="range"].hw-slider {
+    width: 100%;
+    accent-color: #0891b2;
+    cursor: pointer;
+    height: 18px;
+    margin: 0;
+  }
+
+  /* Dynamics & Presets Layouts */
+  .dyn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  @media (max-width: 820px) {
+    .dyn-grid { grid-template-columns: 1fr; }
+  }
+  .card-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    border-bottom: 1px solid #8a94a0;
+    padding-bottom: 4px;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .param-row {
+    display: grid;
+    grid-template-columns: 95px 1fr 62px;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 5px;
+  }
+  .param-row label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #1f2937;
+  }
+  #compCanvas {
+    width: 100%;
+    height: 170px;
+    display: block;
+    background: #050709;
+    border: 1px solid #475569;
+    border-radius: 2px;
+  }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  @media (max-width: 720px) {
+    .preset-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .preset-slot {
+    background: linear-gradient(180deg, #e5e9ee 0%, #c6ccd4 100%);
+    border-top: 1px solid #fff;
+    border-left: 1px solid #fff;
+    border-right: 1px solid #596069;
+    border-bottom: 1px solid #596069;
+    border-radius: 3px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .preset-slot-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 800;
+    font-size: 10px;
+    color: #1e293b;
+  }
+  .preset-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+  }
+
+  /* Bottom Status & WIFI Log Strip */
+  .status-strip {
+    margin-top: 7px;
+    padding: 5px 8px;
+    background: #1a1f25;
+    color: #cbd5e1;
+    border-radius: 3px;
+    border: 1px solid #3f4650;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    flex-wrap: wrap;
+  }
+  .status-strip .left-stat {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .log-drawer {
+    margin-top: 6px;
+    background: #070a0e;
+    border: 1px solid #334155;
+    border-radius: 3px;
+    padding: 6px 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: #86efac;
+    max-height: 115px;
+    overflow-y: auto;
+    display: none;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .log-drawer.open { display: block; }
+
+  /* Toast notification (no alert/confirm) */
+  .toast {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #0f172a;
+    color: var(--cyan);
+    border: 1px solid var(--cyan);
+    box-shadow: 0 8px 22px rgba(0,0,0,0.65);
+    padding: 7px 14px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 11px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 999;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<div class="chassis">
+  <!-- ================= TOP RACK DECK ================= -->
+  <div class="top-deck">
+    <!-- Left Brand, Device, Tabs, Channel LEDs -->
+    <div class="left-bay">
+      <div class="brand-row">
+        <div class="brand-mark">
+          <svg width="26" height="22" viewBox="0 0 26 22" fill="none" aria-hidden="true">
+            <path d="M2 18L9 4H14L7 18H2Z" fill="#1e2470"/>
+            <path d="M11 18L18 4H24L17 18H11Z" fill="#0097b2"/>
+            <path d="M8 12H20" stroke="#18e2ff" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="brand-logo-text">dlms</span>
+          <div class="brand-sub">
+            <strong>IIR BASIC</strong>
+            <span>48kHz Audio Management</span>
+          </div>
+        </div>
+        <button id="btnWifiConnect" class="wifi-btn demo" title="Hubungkan ke ESP32-S3 via Wi-Fi Remote">
+          <span class="wifi-dot"></span>
+          <span id="wifiBtnText">CONNECT WIFI</span>
+        </button>
+      </div>
+
+      <div class="device-banner">
+        <div class="device-title" id="deviceTitle">Device PC REMOTE</div>
+        <div class="device-preset-badge" id="presetBadge">DEFLT</div>
+      </div>
+
+      <div class="tab-bar">
+        <button class="tab-btn" data-tab="mixer">Mixer</button>
+        <button class="tab-btn" data-tab="inpeq">Input PEQ</button>
+        <button class="tab-btn active" data-tab="outpeq">Output PEQ</button>
+        <button class="tab-btn" data-tab="dyn">Dynamics</button>
+        <button class="tab-btn" data-tab="preset">Preset/Tone</button>
+      </div>
+
+      <div class="channel-panel">
+        <div class="channel-panel-header">
+          <span>Channel</span>
+          <span class="channel-active-label" id="activeChLabel">Output 1</span>
+        </div>
+        <div class="led-row" id="channelLedRow"></div>
+        <div class="channel-quick-actions">
+          <button class="mini-btn" id="btnChMute">MUTE</button>
+          <button class="mini-btn" id="btnEqBypass">EQ BYPASS</button>
+          <button class="mini-btn" id="btnResetEq">RESET EQ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Crossover / Input EQ Preset Panel -->
+    <div class="metal-box xover-bay" id="centerControlBay">
+      <!-- Populated dynamically for Output PEQ vs Input PEQ -->
+    </div>
+
+    <!-- Right 7-Band PEQ Grid -->
+    <div class="metal-box peq-bay">
+      <div class="peq-head-bar">
+        <span id="peqTableTitle">7-Band Output Parametric EQ — OUT 1</span>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <button class="mini-btn" id="btnCopyFrom" style="padding:2px 7px; white-space:nowrap;">COPY CH</button>
+          <button class="mini-btn" id="btnSyncDump" style="padding:2px 6px;">SYNC</button>
+        </div>
+      </div>
+      <table class="peq-table">
+        <thead>
+          <tr>
+            <th style="width:40px;">Band</th>
+            <th style="width:94px;">Frequency</th>
+            <th style="width:62px;">Q</th>
+            <th style="width:76px;">Gain</th>
+            <th>Type</th>
+            <th style="width:46px;">Bypass</th>
+          </tr>
+        </thead>
+        <tbody id="peqTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ================= MAIN VIEW PANELS ================= -->
+
+  <!-- Graph View (shown on Input PEQ & Output PEQ) -->
+  <div id="viewGraph" class="view-panel active">
+    <div class="graph-frame">
+      <div class="graph-readout" id="graphReadout">Band 1 • 60 Hz • Q 1.41 • 0.0 dB</div>
+      <div class="graph-toolbar">
+        <button class="graph-chip on" id="btnToggleCompare">Compare All Ch</button>
+        <button class="graph-chip on" id="btnToggleRta">RTA 31-Band</button>
+        <button class="graph-chip on" id="btnToggleGrid">Grid + Labels</button>
+      </div>
+      <canvas id="eqCanvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Mixer View -->
+  <div id="viewMixer" class="view-panel">
+    <div class="metal-box">
+      <div class="card-title">
+        <span>Input &amp; Output Mixer / Routing / Delay / Phase</span>
+        <span style="font-size:9.5px; color:#475569;">Live Peak Meters &amp; Real-Time WIFI Control</span>
+      </div>
+      <div class="mixer-grid" id="mixerGrid"></div>
+    </div>
+  </div>
+
+  <!-- Dynamics View -->
+  <div id="viewDyn" class="view-panel">
+    <div class="dyn-grid">
+      <div class="metal-box">
+        <div class="card-title">
+          <span id="dynCompTitle">Output 1 Compressor / Limiter</span>
+          <span id="dynCompBadge" style="font-family:var(--font-mono); font-size:9.5px; color:#0e7490;">COMPRESSOR</span>
+        </div>
+        <div id="dynCompControls"></div>
+        <div style="margin-top:8px;">
+          <canvas id="compCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="metal-box">
+        <div class="card-title">
+          <span id="dynGateTitle">Input Noise Gate (IN A / IN B)</span>
+          <select id="dynGateChSelect" class="hw-select" style="width:105px; height:20px;">
+            <option value="0">INPUT A</option>
+            <option value="1">INPUT B</option>
+          </select>
+        </div>
+        <div id="dynGateControls"></div>
+
+        <div class="card-title" style="margin-top:12px;">
+          <span>Input Compressor (IN A / IN B)</span>
+          <select id="dynInCompChSelect" class="hw-select" style="width:105px; height:20px;">
+            <option value="0">INPUT A</option>
+            <option value="1">INPUT B</option>
+          </select>
+        </div>
+        <div id="dynInCompControls"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Presets & Tone Generator View -->
+  <div id="viewPreset" class="view-panel">
+    <div class="dyn-grid">
+      <div class="metal-box">
+        <div class="card-title">
+          <span>Firmware Preset Slots (1–8)</span>
+          <span style="font-size:9.5px; color:#475569;">NVS Flash Memory</span>
+        </div>
+        <div class="preset-grid" id="presetGrid"></div>
+
+        <div class="card-title" style="margin-top:10px;">
+          <span>Backup / Restore JSON Configuration</span>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="mini-btn cyan-on" id="btnExportJson">EXPORT .JSON</button>
+          <button class="mini-btn" id="btnImportJson">IMPORT .JSON</button>
+          <input type="file" id="importFileInput" accept=".json" style="display:none;">
+          <button class="mini-btn" id="btnResetDefaults">FACTORY DEFAULTS</button>
+        </div>
+      </div>
+
+      <div class="metal-box">
+        <div class="card-title">
+          <span>Built-In Signal / Tone Generator</span>
+          <span id="toneStatusBadge" style="font-family:var(--font-mono); font-size:9.5px; color:#64748b;">OFF</span>
+        </div>
+        <div class="param-row">
+          <label for="toneMode">Mode</label>
+          <select id="toneMode" class="hw-select">
+            <option value="0">OFF</option>
+            <option value="1">PINK NOISE</option>
+            <option value="2">SINE WAVE</option>
+          </select>
+          <span style="font-family:var(--font-mono); font-size:10px; text-align:right;" id="toneModeLbl">OFF</span>
+        </div>
+        <div class="param-row">
+          <label for="toneFreq">Frequency</label>
+          <input type="range" id="toneFreq" class="hw-slider" min="20" max="20000" step="10" value="1000">
+          <span style="font-family:var(--font-mono); font-size:10px; text-align:right;" id="toneFreqVal">1000 Hz</span>
+        </div>
+        <div class="param-row">
+          <label for="toneGain">Level (dB)</label>
+          <input type="range" id="toneGain" class="hw-slider" min="-60" max="0" step="1" value="-20">
+          <span style="font-family:var(--font-mono); font-size:10px; text-align:right;" id="toneGainVal">-20 dB</span>
+        </div>
+        <div class="param-row">
+          <label for="toneRoute">Route To</label>
+          <select id="toneRoute" class="hw-select">
+            <option value="0">ALL OUTPUTS</option>
+            <option value="1">INPUT A</option>
+            <option value="2">INPUT B</option>
+            <option value="3">OUTPUT 1</option>
+            <option value="4">OUTPUT 2</option>
+            <option value="5">OUTPUT 3</option>
+            <option value="6">OUTPUT 4</option>
+          </select>
+          <span style="font-family:var(--font-mono); font-size:10px; text-align:right;" id="toneRouteLbl">ALL</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= BOTTOM STATUS & WIFI CONSOLE ================= -->
+  <div class="status-strip">
+    <div class="left-stat">
+      <span id="connStatusText">MODE: SIMULATOR (Hubungkan ke Wi-Fi PC REMOTE)</span>
+      <span>|</span>
+      <span id="lastCmdText">TX: —</span>
+    </div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="mini-btn" id="btnToggleLog" style="padding:2px 8px;">WIFI LOG</button>
+    </div>
+  </div>
+  <div class="log-drawer" id="wifiLogDrawer"></div>
+</div>
+
+<!-- Copy Channel Modal -->
+<div id="copyModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:990; align-items:center; justify-content:center; padding:12px;">
+  <div class="metal-box" style="width:100%; max-width:320px; padding:12px;">
+    <div class="card-title">
+      <span id="copyModalTitle">Copy Channel Settings</span>
+      <button class="mini-btn" id="btnCloseCopyModal" style="flex:0; padding:1px 6px;">X</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <div class="field-group">
+        <span class="field-label">Copy FROM (Source):</span>
+        <select id="copySrcSelect" class="hw-select"></select>
+      </div>
+      <div class="field-group">
+        <span class="field-label">Copy TO (Destination):</span>
+        <select id="copyDstSelect" class="hw-select"></select>
+      </div>
+      <div style="display:flex; gap:6px; margin-top:4px;">
+        <button class="mini-btn cyan-on" id="btnExecuteCopy">EXECUTE COPY</button>
+        <button class="mini-btn" id="btnCancelCopy">CANCEL</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toastEl">Ready</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ================= FIRMWARE CONSTANTS (EXACT FROM .INO) =================
+  const SAMPLE_RATE = 48000;
+  const WIFI_REMOTE_DEFAULT = 'http://192.168.4.1';
+
+  const XO_TYPE_LABELS = [
+    'OFF (Bypass)',
+    '12dB Butterworth',
+    '24dB Butterworth',
+    '48dB Butterworth',
+    '6dB Bessel',
+    '24dB Linkwitz-Riley',
+    '48dB Linkwitz-Riley'
+  ];
+
+  const IN_EQ_PRESET_NAMES = ['FLAT', 'POP', 'ROCK', 'JAZZ', 'BLUES', 'DJ', 'DANGDUT', 'CUSTOM'];
+  const IN_EQ_PRESETS_ROM = [
+    { f: [60, 150, 400, 1000, 2400, 6000, 12000], g: [0, 0, 0, 0, 0, 0, 0], q: [1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41] },
+    { f: [65, 160, 400, 1200, 3000, 8000, 13000], g: [3, 1, -2, 1, 2, 3, 4], q: [1.2, 1.4, 1.5, 1.4, 1.4, 1.3, 1.1] },
+    { f: [60, 140, 450, 1000, 2800, 6500, 12000], g: [4, 3, -3, 0, 3, 4, 3], q: [1.3, 1.5, 1.6, 1.4, 1.5, 1.3, 1.2] },
+    { f: [55, 180, 450, 1100, 2500, 6000, 11000], g: [2, 2, 0, 1, 2, 1, 2], q: [1.2, 1.3, 1.4, 1.4, 1.3, 1.4, 1.2] },
+    { f: [65, 200, 500, 1200, 2400, 6000, 12000], g: [2, 3, 1, 2, 2, 0, -1], q: [1.2, 1.2, 1.4, 1.3, 1.4, 1.4, 1.4] },
+    { f: [50, 120, 380, 1000, 2800, 7000, 13000], g: [6, 4, -4, -1, 2, 4, 6], q: [1.3, 1.5, 1.6, 1.4, 1.4, 1.3, 1.1] },
+    { f: [55, 125, 350, 1000, 2300, 5000, 11000], g: [4, 7, -4, 1, 6, 4, 4], q: [1.3, 1.9, 1.6, 1.4, 1.8, 1.5, 1.2] }
+  ];
+
+  const RTA_FREQS = [
+    20, 65, 115, 170, 225, 285, 350, 414, 490, 580,
+    686, 811, 1000, 1160, 1360, 1590, 1881, 2225, 2600, 3113,
+    3683, 4357, 5155, 6098, 7000, 8535, 10097, 11945, 14130, 16716, 20000
+  ];
+
+  const DEF_EQ_FREQS = [60, 150, 400, 1000, 2400, 6000, 12000];
+  const CH_COLORS = ['#18e2ff', '#4ade80', '#fbbf24', '#f472b6'];
+
+  // ================= STATE MODEL =================
+  function createDefaultState() {
+    return {
+      presetName: 'DEFLT',
+      presetNames: ['USER1', 'USER2', 'USER3', 'USER4', 'USER5', '2 WAY', '3 WAY', '4 WAY'],
+      vA: 0, vB: 0,
+      in_mute: [0, 0],
+      out_mute: [0, 0, 0, 0],
+      in_n: ['INPUT A', 'INPUT B'],
+      out_n: ['OUTPUT 1', 'OUTPUT 2', 'OUTPUT 3', 'OUTPUT 4'],
+      rt: [1, 2, 1, 2],       // 0=OFF, 1=A, 2=B, 3=A+B
+      ph: [0, 0, 0, 0],       // phase invert 0/1
+      phd: [0, 0, 0, 0],      // phase shift 0..180 deg
+      dl: [0.0, 0.0, 0.0, 0.0],
+      idl: [0.0, 0.0],
+      gth: [-75, -75],
+      gat: [10, 10],
+      gre: [200, 200],
+      xt: [5, 5, 5, 0],       // HPF type default demo: LR24 on 1..3
+      xth: [5, 5, 0, 0],      // LPF type default demo
+      xfl: [40, 100, 1200, 80],
+      xfh: [100, 1200, 18000, 5000],
+      xo_gn: [0, 0, 0, 0],
+      ct: [0, 0, 0, 0],
+      cr: [4, 4, 4, 4],
+      cm: [0, 0, 0, 0],
+      ca: [10, 10, 10, 10],
+      crel: [100, 100, 100, 100],
+      ict: [0, 0],
+      icr: [4, 4],
+      icm: [0, 0],
+      ica: [10, 10],
+      icrel: [100, 100],
+      tm: 0, tf: 1000, tg: -20, tr: 0,
+      eqb: [0, 0, 0, 0],
+      ineqb: [0, 0],
+      ineqp: [0, 0],
+      eqf: Array.from({length: 4}, () => [...DEF_EQ_FREQS]),
+      eq_gn: [
+        [0, 0, 0, 0, 0, 0, 0],
+        [0, 2, -2, 0, 1, 0, 0],
+        [0, 0, 0, 1, 2, 3, 1],
+        [0, 0, 0, 0, 0, 0, 0]
+      ],
+      eqq: Array.from({length: 4}, () => [1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41]),
+      ineqf: Array.from({length: 2}, () => [...DEF_EQ_FREQS]),
+      ineqg: Array.from({length: 2}, () => [0, 0, 0, 0, 0, 0, 0]),
+      ineqq: Array.from({length: 2}, () => [1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41]),
+      // Live Telemetry
+      peaks: [0, 0, 0, 0, 0, 0],
+      compGr: [0, 0, 0, 0],
+      inCompGr: [0, 0],
+      rtaA: new Array(31).fill(-60),
+      rtaB: new Array(31).fill(-60)
+    };
+  }
+
+  let state = createDefaultState();
+  let ui = {
+    tab: 'outpeq',          // mixer | inpeq | outpeq | dyn | preset
+    selOutCh: 0,            // 0..3
+    selInCh: 0,             // 0..1
+    selBand: 0,             // 0..6
+    showCompare: true,
+    showRta: true,
+    showGrid: true,
+    draggingBand: -1,
+    logOpen: false,
+    wifiConnected: false
+  };
+
+  // Load saved local state (wrapped in try/catch for sandbox safety)
+  try {
+    const saved = localStorage.getItem('dlms_xta_state_v1');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && Array.isArray(parsed.eqf)) {
+        state = Object.assign(state, parsed);
+      }
+    }
+  } catch (e) {}
+
+  function persistLocal() {
+    try {
+      const toSave = { ...state };
+      delete toSave.peaks; delete toSave.rtaA; delete toSave.rtaB;
+      localStorage.setItem('dlms_xta_state_v1', JSON.stringify(toSave));
+    } catch (e) {}
+  }
+
+  // ================= LOG & TOAST =================
+  const logLines = [];
+  function logRemote(dir, msg) {
+    const ts = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    logLines.push(`[${ts}] ${dir} ${msg}`);
+    if (logLines.length > 80) logLines.shift();
+    const el = document.getElementById('wifiLogDrawer');
+    if (el) {
+      el.textContent = logLines.join('\n');
+      el.scrollTop = el.scrollHeight;
+    }
+    if (dir === 'TX') {
+      document.getElementById('lastCmdText').textContent = `TX: ${msg}`;
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toastEl');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  // ================= WIFI / NATIVE WEBVIEW TRANSPORT =================
+  let wifiRemoteBase = WIFI_REMOTE_DEFAULT;
+  let wifiPollTimer = null;
+  let wifiQueue = Promise.resolve();
+  let jsonChunkBuf = '';
+
+  function sendCommand(cmd) {
+    logRemote('TX', cmd);
+    persistLocal();
+    if (window.DLMSBridge && typeof window.DLMSBridge.send === 'function') {
+      try { window.DLMSBridge.send(cmd); } catch (e) { logRemote('ERR', 'Bridge: ' + e.message); }
+      return;
+    }
+    if (!ui.wifiConnected) return;
+    wifiQueue = wifiQueue.then(async () => {
+      const url = wifiRemoteBase + '/api/cmd?cmd=' + encodeURIComponent(cmd);
+      const response = await fetch(url, { cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+    }).catch(err => {
+      logRemote('ERR', 'Wi-Fi TX: ' + (err.message || String(err)));
+    });
+  }
+
+  function handleIncomingPacket(raw) {
+    if (!raw) return;
+    if (raw.indexOf('\\n') >= 0) {
+      raw.split(/\\r?\\n/).forEach(packet => { if (packet.trim()) handleIncomingPacket(packet.trim()); });
+      return;
+    }
+    if (raw.startsWith('S:')) {
+      const parts = raw.slice(2).split(',');
+      if (parts.length >= 18) {
+        for (let i = 0; i < 6; i++) state.peaks[i] = parseFloat(parts[i]) || 0;
+        state.in_mute[0] = parseInt(parts[6]) || 0;
+        state.in_mute[1] = parseInt(parts[7]) || 0;
+        for (let i = 0; i < 4; i++) state.out_mute[i] = parseInt(parts[8 + i]) || 0;
+        for (let i = 0; i < 4; i++) state.compGr[i] = parseInt(parts[12 + i]) || 0;
+        state.inCompGr[0] = parseInt(parts[16]) || 0;
+        state.inCompGr[1] = parseInt(parts[17]) || 0;
+        updateMetersUI();
+      }
+    } else if (raw.startsWith('R:')) {
+      const halves = raw.slice(2).split('|');
+      if (halves.length === 2) {
+        const a = halves[0].split(',').map(v => parseInt(v)).filter(v => !Number.isNaN(v));
+        const b = halves[1].split(',').map(v => parseInt(v)).filter(v => !Number.isNaN(v));
+        if (a.length >= 31) state.rtaA = a.slice(0, 31);
+        if (b.length >= 31) state.rtaB = b.slice(0, 31);
+        if (ui.tab === 'inpeq' || ui.tab === 'outpeq') drawEqGraph();
+      }
+    } else if (raw.startsWith('J:')) {
+      const chunk = raw.slice(2);
+      if (chunk.startsWith('{"vA":')) jsonChunkBuf = chunk;
+      else jsonChunkBuf += chunk;
+
+      if (jsonChunkBuf.trim().endsWith('}')) {
+        try {
+          const obj = JSON.parse(jsonChunkBuf);
+          applyFirmwareDump(obj);
+          logRemote('RX', 'JSON Dump synced (' + jsonChunkBuf.length + ' B)');
+          showToast('State synced dari ESP32-S3');
+          jsonChunkBuf = '';
+        } catch (e) {
+          // Wait for remaining chunks
+        }
+      }
+    } else {
+      logRemote('RX', raw);
+    }
+  }
+
+  // Expose receiver hook for native WebView wrappers
+  window.onDLMSData = handleIncomingPacket;
+
+  function applyFirmwareDump(d) {
+    const keys = [
+      'vA','vB','in_mute','out_mute','rt','ph','phd','dl','idl',
+      'gth','gat','gre','xt','xth','xfl','xfh','xo_gn',
+      'ct','cr','cm','ca','crel','ict','icr','icm','ica','icrel',
+      'tm','tf','tg','tr','eqb','ineqb','ineqp','in_n','out_n',
+      'eqf','eq_gn','eqq','ineqf','ineqg','ineqq'
+    ];
+    for (const k of keys) {
+      if (d[k] !== undefined) state[k] = d[k];
+    }
+    if (d.presetNames) state.presetNames = d.presetNames;
+    persistLocal();
+    renderAll();
+  }
+
+  async function toggleWifiConnection() {
+    if (ui.wifiConnected) {
+      if (wifiPollTimer) clearInterval(wifiPollTimer);
+      wifiPollTimer = null;
+      ui.wifiConnected = false;
+      updateWifiBadge();
+      showToast('Wi-Fi Remote disconnected');
+      logRemote('SYS', 'Remote disconnected');
+      return;
+    }
+    const entered = window.prompt('Alamat PC REMOTE ESP32:', wifiRemoteBase);
+    if (entered === null) return;
+    wifiRemoteBase = entered.trim().replace(/\/$/, '') || WIFI_REMOTE_DEFAULT;
+    try {
+      const response = await fetch(wifiRemoteBase + '/api/info', { cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const info = await response.json();
+      if (!info.enabled) throw new Error('Wi-Fi Remote di ESP32 masih OFF. Aktifkan dari menu PC REMOTE.');
+      ui.wifiConnected = true;
+      document.getElementById('deviceTitle').textContent = 'Device ' + (info.name || 'PC REMOTE');
+      updateWifiBadge();
+      showToast('Terhubung ke PC REMOTE');
+      logRemote('SYS', 'Wi-Fi connected: ' + wifiRemoteBase);
+      if (wifiPollTimer) clearInterval(wifiPollTimer);
+      wifiPollTimer = setInterval(async () => {
+        if (!ui.wifiConnected) return;
+        try {
+          const r = await fetch(wifiRemoteBase + '/api/poll', { cache: 'no-store' });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const packets = await r.text();
+          if (packets) handleIncomingPacket(packets);
+        } catch (err) {
+          if (ui.wifiConnected) {
+            ui.wifiConnected = false;
+            clearInterval(wifiPollTimer);
+            wifiPollTimer = null;
+            updateWifiBadge();
+            logRemote('ERR', 'Wi-Fi polling terputus: ' + (err.message || String(err)));
+            showToast('Wi-Fi Remote terputus');
+          }
+        }
+      }, 70);
+      setTimeout(() => sendCommand('/api/dump'), 250);
+    } catch (err) {
+      logRemote('ERR', (err.message || String(err)));
+      showToast('Gagal terhubung: ' + (err.message || err));
+      ui.logOpen = true;
+      document.getElementById('wifiLogDrawer').classList.add('open');
+    }
+  }
+
+  function updateWifiBadge() {
+    const btn = document.getElementById('btnWifiConnect');
+    const txt = document.getElementById('wifiBtnText');
+    const stat = document.getElementById('connStatusText');
+    if (ui.wifiConnected) {
+      btn.classList.add('connected');
+      btn.classList.remove('demo');
+      txt.textContent = 'DISCONNECT WIFI';
+      stat.textContent = 'MODE: WIFI REMOTE TERHUBUNG (' + wifiRemoteBase + ')';
+    } else {
+      btn.classList.remove('connected');
+      btn.classList.add('demo');
+      txt.textContent = 'CONNECT WIFI';
+      stat.textContent = 'MODE: SIMULATOR (Hubungkan ke Wi-Fi PC REMOTE)';
+    }
+  }
+
+  // ================= EXACT BIQUAD DSP MATH (MATCHES FIRMWARE) =================
+  function biquadMagSq(b0, b1, b2, a1, a2, freq) {
+    const w = (2 * Math.PI * freq) / SAMPLE_RATE;
+    const cw = Math.cos(w), sw = Math.sin(w);
+    const c2w = Math.cos(2 * w), s2w = Math.sin(2 * w);
+    const nr = b0 + b1 * cw + b2 * c2w;
+    const ni = -(b1 * sw + b2 * s2w);
+    const dr = 1 + a1 * cw + a2 * c2w;
+    const di = -(a1 * sw + a2 * s2w);
+    return (nr * nr + ni * ni) / Math.max(1e-18, dr * dr + di * di);
+  }
+
+  function makeLPF(freq, q) {
+    const fc = Math.min(SAMPLE_RATE * 0.49, Math.max(10, freq));
+    const w = (2 * Math.PI * fc) / SAMPLE_RATE;
+    const sn = Math.sin(w), cs = Math.cos(w), alpha = sn / (2 * q);
+    const a0 = 1 / (1 + alpha);
+    return [(1 - cs) * 0.5 * a0, (1 - cs) * a0, (1 - cs) * 0.5 * a0, -2 * cs * a0, (1 - alpha) * a0];
+  }
+  function makeHPF(freq, q) {
+    const fc = Math.min(SAMPLE_RATE * 0.49, Math.max(10, freq));
+    const w = (2 * Math.PI * fc) / SAMPLE_RATE;
+    const sn = Math.sin(w), cs = Math.cos(w), alpha = sn / (2 * q);
+    const a0 = 1 / (1 + alpha);
+    return [(1 + cs) * 0.5 * a0, -(1 + cs) * a0, (1 + cs) * 0.5 * a0, -2 * cs * a0, (1 - alpha) * a0];
+  }
+  function makePeak(freq, Q, gainDB) {
+    if (Math.abs(gainDB) < 0.01) return [1, 0, 0, 0, 0];
+    const fc = Math.min(SAMPLE_RATE * 0.49, Math.max(15, freq));
+    const q = Math.max(0.2, Q);
+    const A = Math.exp(gainDB * 0.057564627);
+    const w = (2 * Math.PI * fc) / SAMPLE_RATE;
+    const sn = Math.sin(w), cs = Math.cos(w), alpha = sn / (2 * q);
+    const a0 = 1 / (1 + alpha / A);
+    return [(1 + alpha * A) * a0, (-2 * cs) * a0, (1 - alpha * A) * a0, (-2 * cs) * a0, (1 - alpha / A) * a0];
+  }
+
+  function makeXoverChain(freq, type, isHPF) {
+    const fn = isHPF ? makeHPF : makeLPF;
+    if (type === 1) return [fn(freq, 0.707)];
+    if (type === 2) return [fn(freq, 0.541), fn(freq, 1.306)];
+    if (type === 3) return [fn(freq, 0.510), fn(freq, 0.601), fn(freq, 0.900), fn(freq, 2.563)];
+    if (type === 4) return [fn(freq, 0.5)];
+    if (type === 5) return [fn(freq, 0.707), fn(freq, 0.707)];
+    if (type === 6) return [fn(freq, 0.541), fn(freq, 1.306), fn(freq, 0.541), fn(freq, 1.306)];
+    return [];
+  }
+
+  function buildChannelFilters(isIn, ch) {
+    const chain = [];
+    if (!isIn) {
+      if (state.xt[ch] > 0) chain.push(...makeXoverChain(state.xfl[ch], state.xt[ch], true));
+      if (state.xth[ch] > 0) chain.push(...makeXoverChain(state.xfh[ch], state.xth[ch], false));
+      if (!state.eqb[ch]) {
+        for (let b = 0; b < 7; b++) {
+          chain.push(makePeak(state.eqf[ch][b], state.eqq[ch][b], state.eq_gn[ch][b]));
+        }
+      }
+    } else {
+      if (!state.ineqb[ch]) {
+        for (let b = 0; b < 7; b++) {
+          chain.push(makePeak(state.ineqf[ch][b], state.ineqq[ch][b], state.ineqg[ch][b]));
+        }
+      }
+    }
+    return chain;
+  }
+
+  function evalResponseDb(chain, freq, gainOffsetDb = 0) {
+    let magSq = 1.0;
+    for (let i = 0; i < chain.length; i++) {
+      const c = chain[i];
+      magSq *= biquadMagSq(c[0], c[1], c[2], c[3], c[4], freq);
+    }
+    return 10 * Math.log10(Math.max(1e-12, magSq)) + gainOffsetDb;
+  }
+
+  function fmtFreq(f) {
+    if (f >= 1000) return (f / 1000).toFixed(f >= 10000 ? 1 : 2) + ' kHz';
+    return Math.round(f) + ' Hz';
+  }
+  function freqStep(f) {
+    if (f >= 10000) return 250;
+    if (f >= 5000) return 100;
+    if (f >= 1000) return 50;
+    if (f >= 150) return 10;
+    return 1;
+  }
+
+  // ================= UI RENDERING =================
+  function renderChannelLEDs() {
+    const row = document.getElementById('channelLedRow');
+    row.innerHTML = '';
+    const isIn = ui.tab === 'inpeq';
+    const count = isIn ? 2 : 4;
+    const active = isIn ? ui.selInCh : ui.selOutCh;
+
+    for (let i = 0; i < count; i++) {
+      const wrap = document.createElement('div');
+      wrap.className = 'led-ch-wrap' + (i === active ? ' active' : '');
+      const muted = isIn ? state.in_mute[i] : state.out_mute[i];
+      if (muted) wrap.classList.add('muted');
+
+      const led = document.createElement('div');
+      led.className = 'led-btn';
+      const lbl = document.createElement('div');
+      lbl.className = 'led-lbl';
+      lbl.textContent = isIn ? state.in_n[i] : state.out_n[i];
+
+      wrap.appendChild(led);
+      wrap.appendChild(lbl);
+      wrap.addEventListener('click', () => {
+        if (isIn) ui.selInCh = i;
+        else ui.selOutCh = i;
+        renderAll();
+      });
+      row.appendChild(wrap);
+    }
+
+    document.getElementById('activeChLabel').textContent = isIn ? state.in_n[ui.selInCh] : state.out_n[ui.selOutCh];
+    document.getElementById('presetBadge').textContent = state.presetName;
+
+    const btnMute = document.getElementById('btnChMute');
+    const isMuted = isIn ? state.in_mute[ui.selInCh] : state.out_mute[ui.selOutCh];
+    btnMute.classList.toggle('danger-on', !!isMuted);
+    btnMute.textContent = isMuted ? 'MUTED' : 'MUTE';
+
+    const btnByp = document.getElementById('btnEqBypass');
+    const isByp = isIn ? state.ineqb[ui.selInCh] : state.eqb[ui.selOutCh];
+    btnByp.classList.toggle('amber-on', !!isByp);
+    btnByp.textContent = isByp ? 'EQ BYPASSED' : 'EQ BYPASS';
+  }
+
+  function renderCenterBay() {
+    const bay = document.getElementById('centerControlBay');
+    if (ui.tab === 'inpeq') {
+      const ch = ui.selInCh;
+      const gVal = ch === 0 ? state.vA : state.vB;
+      bay.innerHTML = `
+        <div class="field-group">
+          <span class="field-label">Input EQ Preset</span>
+          <select id="inEqPresetSel" class="hw-select">
+            ${IN_EQ_PRESET_NAMES.map((n, i) => `<option value="${i}" ${state.ineqp[ch] === i ? 'selected' : ''}>${i}: ${n}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <span class="field-label"><span>Input Gain</span><span>${gVal >= 0 ? '+' : ''}${gVal} dB</span></span>
+          <div class="step-row">
+            <button class="step-btn" id="inGainDec">-</button>
+            <input type="number" class="hw-input" id="inGainInput" min="-40" max="12" value="${gVal}">
+            <button class="step-btn" id="inGainInc">+</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <span class="field-label"><span>Input Delay</span><span>${state.idl[ch].toFixed(1)} ms</span></span>
+          <input type="number" step="0.5" min="0" max="200" class="hw-input" id="inDelayInput" value="${state.idl[ch].toFixed(1)}">
+        </div>
+        <div class="field-group">
+          <span class="field-label">Channel Name (8 chars)</span>
+          <input type="text" maxlength="8" class="hw-input" id="inNameInput" value="${state.in_n[ch]}">
+        </div>
+      `;
+      document.getElementById('inEqPresetSel').addEventListener('change', (e) => {
+        const p = parseInt(e.target.value);
+        if (p >= 0 && p <= 6) {
+          state.ineqp[ch] = p;
+          state.ineqf[ch] = [...IN_EQ_PRESETS_ROM[p].f];
+          state.ineqg[ch] = [...IN_EQ_PRESETS_ROM[p].g];
+          state.ineqq[ch] = [...IN_EQ_PRESETS_ROM[p].q];
+          state.ineqb[ch] = 0;
+          state.presetName = 'CUSTM';
+          sendCommand(`/api/set?type=ineqp&ch=${ch}&v=${p}`);
+          renderAll();
+        }
+      });
+      const setInGain = (val) => {
+        const v = Math.max(-40, Math.min(12, Math.round(val)));
+        if (ch === 0) state.vA = v; else state.vB = v;
+        state.presetName = 'CUSTM';
+        sendCommand(`/api/set?type=in&ch=${ch}&v=${v}`);
+        renderCenterBay();
+        drawEqGraph();
+      };
+      document.getElementById('inGainDec').addEventListener('click', () => setInGain(gVal - 1));
+      document.getElementById('inGainInc').addEventListener('click', () => setInGain(gVal + 1));
+      document.getElementById('inGainInput').addEventListener('change', (e) => setInGain(parseInt(e.target.value) || 0));
+      document.getElementById('inDelayInput').addEventListener('change', (e) => {
+        const v = Math.max(0, Math.min(200, parseFloat(e.target.value) || 0));
+        state.idl[ch] = v;
+        sendCommand(`/api/set?type=idl&ch=${ch}&v=${v.toFixed(1)}`);
+        renderCenterBay();
+      });
+      document.getElementById('inNameInput').addEventListener('change', (e) => {
+        const n = (e.target.value || `INPUT ${ch === 0 ? 'A' : 'B'}`).slice(0, 8).toUpperCase();
+        state.in_n[ch] = n;
+        sendCommand(`/api/name?type=in&ch=${ch}&n=${encodeURIComponent(n)}`);
+        renderAll();
+      });
+    } else {
+      const ch = ui.selOutCh;
+      bay.innerHTML = `
+        <div class="field-group">
+          <span class="field-label">High Pass Frequency</span>
+          <div class="step-row">
+            <button class="step-btn" id="hpfDec">-</button>
+            <input type="number" class="hw-input" id="hpfFreqIn" min="20" max="20000" value="${state.xfl[ch]}">
+            <button class="step-btn" id="hpfInc">+</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">High Pass Type</span>
+          <select id="hpfTypeSel" class="hw-select">
+            ${XO_TYPE_LABELS.map((lbl, i) => `<option value="${i}" ${state.xt[ch] === i ? 'selected' : ''}>${lbl}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Low Pass Frequency</span>
+          <div class="step-row">
+            <button class="step-btn" id="lpfDec">-</button>
+            <input type="number" class="hw-input" id="lpfFreqIn" min="20" max="20000" value="${state.xfh[ch]}">
+            <button class="step-btn" id="lpfInc">+</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Low Pass Type</span>
+          <select id="lpfTypeSel" class="hw-select">
+            ${XO_TYPE_LABELS.map((lbl, i) => `<option value="${i}" ${state.xth[ch] === i ? 'selected' : ''}>${lbl}</option>`).join('')}
+          </select>
+        </div>
+      `;
+      const setHpf = (v) => {
+        state.xfl[ch] = Math.max(20, Math.min(20000, Math.round(v)));
+        state.presetName = 'CUSTM';
+        sendCommand(`/api/set?type=xo&ch=${ch}&p=fl&v=${state.xfl[ch]}`);
+        document.getElementById('hpfFreqIn').value = state.xfl[ch];
+        drawEqGraph();
+      };
+      const setLpf = (v) => {
+        state.xfh[ch] = Math.max(20, Math.min(20000, Math.round(v)));
+        state.presetName = 'CUSTM';
+        sendCommand(`/api/set?type=xo&ch=${ch}&p=fh&v=${state.xfh[ch]}`);
+        document.getElementById('lpfFreqIn').value = state.xfh[ch];
+        drawEqGraph();
+      };
+      document.getElementById('hpfDec').addEventListener('click', () => setHpf(state.xfl[ch] - freqStep(state.xfl[ch])));
+      document.getElementById('hpfInc').addEventListener('click', () => setHpf(state.xfl[ch] + freqStep(state.xfl[ch])));
+      document.getElementById('hpfFreqIn').addEventListener('change', (e) => setHpf(parseInt(e.target.value) || 80));
+      document.getElementById('hpfTypeSel').addEventListener('change', (e) => {
+        state.xt[ch] = parseInt(e.target.value);
+        state.presetName = 'CUSTM';
+        sendCommand(`/api/set?type=xo&ch=${ch}&p=t&v=${state.xt[ch]}`);
+        drawEqGraph();
+      });
+      document.getElementById('lpfDec').addEventListener('click', () => setLpf(state.xfh[ch] - freqStep(state.xfh[ch])));
+      document.getElementById('lpfInc').addEventListener('click', () => setLpf(state.xfh[ch] + freqStep(state.xfh[ch])));
+      document.getElementById('lpfFreqIn').addEventListener('change', (e) => setLpf(parseInt(e.target.value) || 5000));
+      document.getElementById('lpfTypeSel').addEventListener('change', (e) => {
+        state.xth[ch] = parseInt(e.target.value);
+        state.presetName = 'CUSTM';
+        sendCommand(`/api/set?type=xo&ch=${ch}&p=th&v=${state.xth[ch]}`);
+        drawEqGraph();
+      });
+    }
+  }
+
+  function renderPeqTable() {
+    const isIn = ui.tab === 'inpeq';
+    const ch = isIn ? ui.selInCh : ui.selOutCh;
+    const freqs = isIn ? state.ineqf[ch] : state.eqf[ch];
+    const gains = isIn ? state.ineqg[ch] : state.eq_gn[ch];
+    const qs    = isIn ? state.ineqq[ch] : state.eqq[ch];
+    const isBypassed = isIn ? state.ineqb[ch] : state.eqb[ch];
+
+    document.getElementById('peqTableTitle').textContent = isIn
+      ? `7-Band Input Parametric EQ — ${state.in_n[ch]} (${IN_EQ_PRESET_NAMES[state.ineqp[ch]]})`
+      : `7-Band Output Parametric EQ — ${state.out_n[ch]}`;
+
+    const tbody = document.getElementById('peqTableBody');
+    tbody.innerHTML = '';
+
+    for (let b = 0; b < 7; b++) {
+      const tr = document.createElement('tr');
+      tr.className = 'peq-row' + (b === ui.selBand ? ' selected' : '');
+      tr.addEventListener('click', () => {
+        if (ui.selBand !== b) {
+          ui.selBand = b;
+          renderPeqTable();
+          updateGraphReadout();
+          drawEqGraph();
+        }
+      });
+
+      const ledClass = isBypassed ? 'bypassed' : (b === ui.selBand || gains[b] !== 0 ? 'active' : '');
+      tr.innerHTML = `
+        <td><div class="band-num">${b + 1}</div></td>
+        <td><input type="number" class="hw-input peq-cell-input" data-b="${b}" data-p="f" min="20" max="20000" value="${Math.round(freqs[b])}"></td>
+        <td><input type="number" class="hw-input peq-cell-input" data-b="${b}" data-p="q" min="0.2" max="10" step="0.1" value="${Number(qs[b]).toFixed(2)}"></td>
+        <td><input type="number" class="hw-input peq-cell-input" data-b="${b}" data-p="g" min="-15" max="15" step="1" value="${gains[b]}"></td>
+        <td><div class="peq-type-pill"><span>Parametric</span><span>▾</span></div></td>
+        <td style="text-align:center;"><div class="peq-led ${ledClass}" data-b="${b}" title="Toggle EQ Channel Bypass"></div></td>
+      `;
+
+      tr.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('change', (e) => {
+          const band = parseInt(e.target.dataset.b);
+          const p = e.target.dataset.p;
+          let v = parseFloat(e.target.value);
+          if (p === 'f') v = Math.max(20, Math.min(20000, Math.round(v || 1000)));
+          if (p === 'q') v = Math.max(0.2, Math.min(10.0, Number((v || 1.41).toFixed(2))));
+          if (p === 'g') v = Math.max(-15, Math.min(15, Math.round(v || 0)));
+          e.target.value = p === 'q' ? v.toFixed(2) : v;
+
+          if (isIn) {
+            state.ineqp[ch] = 7; // CUSTOM
+            if (p === 'f') state.ineqf[ch][band] = v;
+            if (p === 'q') state.ineqq[ch][band] = v;
+            if (p === 'g') state.ineqg[ch][band] = v;
+            sendCommand(`/api/set?type=ineq&ch=${ch}&b=${band}&p=${p}&v=${v}`);
+          } else {
+            if (p === 'f') state.eqf[ch][band] = v;
+            if (p === 'q') state.eqq[ch][band] = v;
+            if (p === 'g') state.eq_gn[ch][band] = v;
+            sendCommand(`/api/set?type=eq&ch=${ch}&b=${band}&p=${p}&v=${v}`);
+          }
+          state.presetName = 'CUSTM';
+          updateGraphReadout();
+          drawEqGraph();
+        });
+      });
+
+      tr.querySelector('.peq-led').addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleEqBypass();
+      });
+
+      tbody.appendChild(tr);
+    }
+    updateGraphReadout();
+  }
+
+  function updateGraphReadout() {
+    const isIn = ui.tab === 'inpeq';
+    const ch = isIn ? ui.selInCh : ui.selOutCh;
+    const b = ui.selBand;
+    const f = isIn ? state.ineqf[ch][b] : state.eqf[ch][b];
+    const q = isIn ? state.ineqq[ch][b] : state.eqq[ch][b];
+    const g = isIn ? state.ineqg[ch][b] : state.eq_gn[ch][b];
+    document.getElementById('graphReadout').textContent =
+      `${isIn ? state.in_n[ch] : state.out_n[ch]} • Band ${b + 1} • ${fmtFreq(f)} • Q ${Number(q).toFixed(2)} • ${g > 0 ? '+' : ''}${g.toFixed(1)} dB`;
+  }
+
+  // ================= FREQUENCY RESPONSE GRAPH (XTA STYLE) =================
+  const eqCanvas = document.getElementById('eqCanvas');
+  const eqCtx = eqCanvas.getContext('2d');
+  const GPAD = { left: 42, right: 16, top: 14, bottom: 24 };
+  const FMIN = 20, FMAX = 20000;
+  const DBMIN = -18, DBMAX = 18;
+
+  function resizeCanvasHiDpi(canvas) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return { w: 0, h: 0 };
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: rect.width, h: rect.height };
+  }
+
+  function freqToX(f, w) {
+    const innerW = w - GPAD.left - GPAD.right;
+    const t = (Math.log10(f) - Math.log10(FMIN)) / (Math.log10(FMAX) - Math.log10(FMIN));
+    return GPAD.left + t * innerW;
+  }
+  function xToFreq(x, w) {
+    const innerW = w - GPAD.left - GPAD.right;
+    const t = Math.max(0, Math.min(1, (x - GPAD.left) / innerW));
+    return FMIN * Math.pow(FMAX / FMIN, t);
+  }
+  function dbToY(db, h) {
+    const innerH = h - GPAD.top - GPAD.bottom;
+    const clamped = Math.max(DBMIN - 12, Math.min(DBMAX + 12, db));
+    return GPAD.top + ((DBMAX - clamped) / (DBMAX - DBMIN)) * innerH;
+  }
+  function yToDb(y, h) {
+    const innerH = h - GPAD.top - GPAD.bottom;
+    const t = Math.max(0, Math.min(1, (y - GPAD.top) / innerH));
+    return DBMAX - t * (DBMAX - DBMIN);
+  }
+
+  function drawEqGraph() {
+    const { w, h } = resizeCanvasHiDpi(eqCanvas);
+    if (w < 40 || h < 40) return;
+
+    const ctx = eqCtx;
+    ctx.fillStyle = '#050709';
+    ctx.fillRect(0, 0, w, h);
+
+    const innerW = w - GPAD.left - GPAD.right;
+    const innerH = h - GPAD.top - GPAD.bottom;
+
+    // Grid Lines
+    if (ui.showGrid) {
+      const fGrid = [20,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000,20000];
+      const fMaj = [20,50,100,200,500,1000,2000,5000,10000,20000];
+
+      ctx.lineWidth = 1;
+      for (const f of fGrid) {
+        const x = Math.round(freqToX(f, w)) + 0.5;
+        ctx.strokeStyle = fMaj.includes(f) ? '#34404f' : '#1b222b';
+        ctx.beginPath(); ctx.moveTo(x, GPAD.top); ctx.lineTo(x, GPAD.top + innerH); ctx.stroke();
+      }
+      for (let db = DBMIN; db <= DBMAX; db += 6) {
+        const y = Math.round(dbToY(db, h)) + 0.5;
+        ctx.strokeStyle = db === 0 ? '#506073' : '#26303d';
+        ctx.beginPath(); ctx.moveTo(GPAD.left, y); ctx.lineTo(GPAD.left + innerW, y); ctx.stroke();
+
+        ctx.fillStyle = '#9aa8b8';
+        ctx.font = '10px Consolas, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText((db > 0 ? '+' : '') + db + 'dB', GPAD.left - 5, y);
+      }
+
+      ctx.fillStyle = '#9aa8b8';
+      ctx.font = '10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (const f of fMaj) {
+        const x = freqToX(f, w);
+        const lbl = f >= 1000 ? (f / 1000) + 'kHz' : f + 'Hz';
+        ctx.fillText(lbl, x, GPAD.top + innerH + 6);
+      }
+    }
+
+    // Clip plot area
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(GPAD.left, GPAD.top, innerW, innerH);
+    ctx.clip();
+
+    // 31-Band RTA Overlay (live from ESP32 `R:` packet)
+    if (ui.showRta) {
+      const rtaArr = ui.tab === 'inpeq' ? (ui.selInCh === 0 ? state.rtaA : state.rtaB) : state.rtaA;
+      const barW = Math.max(3, innerW / 44);
+      for (let i = 0; i < 31; i++) {
+        const db = Math.max(-60, Math.min(0, rtaArr[i] ?? -60));
+        const norm = (db + 60) / 60;
+        if (norm <= 0.02) continue;
+        const x = freqToX(RTA_FREQS[i], w) - barW / 2;
+        const bh = norm * innerH * 0.85;
+        ctx.fillStyle = 'rgba(24, 226, 255, 0.16)';
+        ctx.fillRect(x, GPAD.top + innerH - bh, barW, bh);
+      }
+    }
+
+    const isIn = ui.tab === 'inpeq';
+    const activeCh = isIn ? ui.selInCh : ui.selOutCh;
+    const steps = 260;
+
+    // Compare All Channels Ghost Curves
+    if (ui.showCompare && !isIn) {
+      for (let c = 0; c < 4; c++) {
+        if (c === activeCh) continue;
+        const chain = buildChannelFilters(false, c);
+        ctx.beginPath();
+        ctx.strokeStyle = CH_COLORS[c] + '55';
+        ctx.lineWidth = 1.4;
+        for (let i = 0; i <= steps; i++) {
+          const f = FMIN * Math.pow(FMAX / FMIN, i / steps);
+          const db = evalResponseDb(chain, f, state.xo_gn[c]);
+          const x = freqToX(f, w), y = dbToY(db, h);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // Active Channel Main Curve (Glowing silver-blue XTA look)
+    const activeChain = buildChannelFilters(isIn, activeCh);
+    const activeGainOff = isIn ? 0 : state.xo_gn[activeCh];
+
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const f = FMIN * Math.pow(FMAX / FMIN, i / steps);
+      const db = evalResponseDb(activeChain, f, activeGainOff);
+      const x = freqToX(f, w), y = dbToY(db, h);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(130, 178, 255, 0.35)';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = '#c8dcff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Draggable 7-Band PEQ Control Nodes
+    const freqs = isIn ? state.ineqf[activeCh] : state.eqf[activeCh];
+    const gains = isIn ? state.ineqg[activeCh] : state.eq_gn[activeCh];
+    for (let b = 0; b < 7; b++) {
+      const x = freqToX(freqs[b], w);
+      const y = dbToY(gains[b], h);
+      const isSel = b === ui.selBand;
+
+      ctx.beginPath();
+      ctx.arc(x, y, isSel ? 6 : 4.5, 0, Math.PI * 2);
+      if (isSel) {
+        ctx.fillStyle = '#18e2ff';
+        ctx.shadowColor = '#18e2ff';
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#0c1218';
+        ctx.fill();
+        ctx.strokeStyle = '#d1d5db';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+
+    // Inner Border
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(GPAD.left + 0.5, GPAD.top + 0.5, innerW - 1, innerH - 1);
+  }
+
+  // Interactive Pointer Dragging on EQ Graph
+  function getPointerPos(ev) {
+    const r = eqCanvas.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width, h: r.height };
+  }
+
+  eqCanvas.addEventListener('pointerdown', (ev) => {
+    const p = getPointerPos(ev);
+    const isIn = ui.tab === 'inpeq';
+    const ch = isIn ? ui.selInCh : ui.selOutCh;
+    const freqs = isIn ? state.ineqf[ch] : state.eqf[ch];
+    const gains = isIn ? state.ineqg[ch] : state.eq_gn[ch];
+
+    let best = -1, bestDist = 22;
+    for (let b = 0; b < 7; b++) {
+      const dx = freqToX(freqs[b], p.w) - p.x;
+      const dy = dbToY(gains[b], p.h) - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d < bestDist) { bestDist = d; best = b; }
+    }
+    if (best >= 0) {
+      ui.selBand = best;
+      ui.draggingBand = best;
+      eqCanvas.setPointerCapture(ev.pointerId);
+      renderPeqTable();
+      drawEqGraph();
+    }
+  });
+
+  eqCanvas.addEventListener('pointermove', (ev) => {
+    if (ui.draggingBand < 0) return;
+    const p = getPointerPos(ev);
+    const isIn = ui.tab === 'inpeq';
+    const ch = isIn ? ui.selInCh : ui.selOutCh;
+    const b = ui.draggingBand;
+
+    const f = Math.max(20, Math.min(20000, Math.round(xToFreq(p.x, p.w))));
+    const g = Math.max(-15, Math.min(15, Math.round(yToDb(p.y, p.h))));
+
+    if (isIn) {
+      state.ineqp[ch] = 7;
+      state.ineqf[ch][b] = f;
+      state.ineqg[ch][b] = g;
+    } else {
+      state.eqf[ch][b] = f;
+      state.eq_gn[ch][b] = g;
+    }
+    state.presetName = 'CUSTM';
+    renderPeqTable();
+    drawEqGraph();
+  });
+
+  eqCanvas.addEventListener('pointerup', (ev) => {
+    if (ui.draggingBand >= 0) {
+      const isIn = ui.tab === 'inpeq';
+      const ch = isIn ? ui.selInCh : ui.selOutCh;
+      const b = ui.draggingBand;
+      const f = isIn ? state.ineqf[ch][b] : state.eqf[ch][b];
+      const g = isIn ? state.ineqg[ch][b] : state.eq_gn[ch][b];
+      const prefix = isIn ? 'ineq' : 'eq';
+      sendCommand(`/api/set?type=${prefix}&ch=${ch}&b=${b}&p=f&v=${f}`);
+      sendCommand(`/api/set?type=${prefix}&ch=${ch}&b=${b}&p=g&v=${g}`);
+      ui.draggingBand = -1;
+      try { eqCanvas.releasePointerCapture(ev.pointerId); } catch (e) {}
+    }
+  });
+
+  eqCanvas.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const isIn = ui.tab === 'inpeq';
+    const ch = isIn ? ui.selInCh : ui.selOutCh;
+    const b = ui.selBand;
+    const delta = ev.deltaY < 0 ? 0.15 : -0.15;
+    let q = (isIn ? state.ineqq[ch][b] : state.eqq[ch][b]) + delta;
+    q = Math.max(0.2, Math.min(10.0, Number(q.toFixed(2))));
+    if (isIn) {
+      state.ineqp[ch] = 7;
+      state.ineqq[ch][b] = q;
+      sendCommand(`/api/set?type=ineq&ch=${ch}&b=${b}&p=q&v=${q}`);
+    } else {
+      state.eqq[ch][b] = q;
+      sendCommand(`/api/set?type=eq&ch=${ch}&b=${b}&p=q&v=${q}`);
+    }
+    renderPeqTable();
+    drawEqGraph();
+  }, { passive: false });
+
+  // ================= MIXER VIEW =================
+  function renderMixer() {
+    const grid = document.getElementById('mixerGrid');
+    grid.innerHTML = '';
+
+    // 2 Input Strips
+    for (let i = 0; i < 2; i++) {
+      const g = i === 0 ? state.vA : state.vB;
+      const div = document.createElement('div');
+      div.className = 'strip is-input';
+      div.innerHTML = `
+        <div class="strip-hdr">
+          <div class="strip-tag"><span>INPUT ${i === 0 ? 'A' : 'B'}</span><span class="gr-led ${state.inCompGr[i] ? 'on' : ''}" id="inGrLed${i}" title="Comp GR"></span></div>
+          <input type="text" maxlength="8" class="hw-input" value="${state.in_n[i]}" data-in-name="${i}">
+        </div>
+        <div class="meter-track"><div class="meter-fill" id="meterBar${i}"></div></div>
+        <div class="fader-val" id="inGainLbl${i}">${g >= 0 ? '+' : ''}${g} dB</div>
+        <input type="range" class="hw-slider" min="-40" max="12" step="1" value="${g}" data-in-gain="${i}">
+        <div class="field-group">
+          <span class="field-label">Delay (ms)</span>
+          <input type="number" class="hw-input" min="0" max="200" step="0.5" value="${state.idl[i].toFixed(1)}" data-in-dl="${i}">
+        </div>
+        <button class="mini-btn ${state.in_mute[i] ? 'danger-on' : ''}" data-in-mute="${i}">${state.in_mute[i] ? 'MUTED' : 'MUTE'}</button>
+      `;
+      div.querySelector(`[data-in-name="${i}"]`).addEventListener('change', (e) => {
+        const n = (e.target.value || `INPUT ${i === 0 ? 'A' : 'B'}`).slice(0, 8).toUpperCase();
+        state.in_n[i] = n;
+        sendCommand(`/api/name?type=in&ch=${i}&n=${encodeURIComponent(n)}`);
+        renderChannelLEDs();
+      });
+      div.querySelector(`[data-in-gain="${i}"]`).addEventListener('input', (e) => {
+        const v = parseInt(e.target.value);
+        if (i === 0) state.vA = v; else state.vB = v;
+        document.getElementById(`inGainLbl${i}`).textContent = `${v >= 0 ? '+' : ''}${v} dB`;
+      });
+      div.querySelector(`[data-in-gain="${i}"]`).addEventListener('change', (e) => {
+        sendCommand(`/api/set?type=in&ch=${i}&v=${parseInt(e.target.value)}`);
+      });
+      div.querySelector(`[data-in-dl="${i}"]`).addEventListener('change', (e) => {
+        const v = Math.max(0, Math.min(200, parseFloat(e.target.value) || 0));
+        state.idl[i] = v;
+        sendCommand(`/api/set?type=idl&ch=${i}&v=${v.toFixed(1)}`);
+      });
+      div.querySelector(`[data-in-mute="${i}"]`).addEventListener('click', () => {
+        state.in_mute[i] = state.in_mute[i] ? 0 : 1;
+        sendCommand(`/api/mute?type=in&ch=${i}`);
+        renderMixer();
+        renderChannelLEDs();
+      });
+      grid.appendChild(div);
+    }
+
+    // 4 Output Strips
+    for (let c = 0; c < 4; c++) {
+      const div = document.createElement('div');
+      div.className = 'strip';
+      div.innerHTML = `
+        <div class="strip-hdr">
+          <div class="strip-tag"><span>OUTPUT ${c + 1}</span><span class="gr-led ${state.compGr[c] ? 'on' : ''}" id="outGrLed${c}" title="Comp GR"></span></div>
+          <input type="text" maxlength="8" class="hw-input" value="${state.out_n[c]}" data-out-name="${c}">
+        </div>
+        <div class="meter-track"><div class="meter-fill" id="meterBar${c + 2}"></div></div>
+        <div class="fader-val" id="outGainLbl${c}">${state.xo_gn[c] >= 0 ? '+' : ''}${state.xo_gn[c]} dB</div>
+        <input type="range" class="hw-slider" min="-40" max="12" step="1" value="${state.xo_gn[c]}" data-out-gain="${c}">
+        <div class="field-group">
+          <span class="field-label">Route Source</span>
+          <select class="hw-select" data-out-rt="${c}">
+            <option value="0" ${state.rt[c] === 0 ? 'selected' : ''}>OFF</option>
+            <option value="1" ${state.rt[c] === 1 ? 'selected' : ''}>IN A</option>
+            <option value="2" ${state.rt[c] === 2 ? 'selected' : ''}>IN B</option>
+            <option value="3" ${state.rt[c] === 3 ? 'selected' : ''}>A + B</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <span class="field-label"><span>Delay (ms)</span><span>Phase ${state.phd[c]}°</span></span>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:3px;">
+            <input type="number" class="hw-input" min="0" max="200" step="0.5" value="${state.dl[c].toFixed(1)}" data-out-dl="${c}" title="Delay ms">
+            <input type="number" class="hw-input" min="0" max="180" step="5" value="${state.phd[c]}" data-out-phd="${c}" title="Phase shift deg">
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:3px;">
+          <button class="mini-btn ${state.ph[c] ? 'amber-on' : ''}" data-out-ph="${c}">${state.ph[c] ? '180° INV' : '0° NORM'}</button>
+          <button class="mini-btn ${state.out_mute[c] ? 'danger-on' : ''}" data-out-mute="${c}">${state.out_mute[c] ? 'MUTED' : 'MUTE'}</button>
+        </div>
+      `;
+      div.querySelector(`[data-out-name="${c}"]`).addEventListener('change', (e) => {
+        const n = (e.target.value || `OUTPUT ${c + 1}`).slice(0, 8).toUpperCase();
+        state.out_n[c] = n;
+        sendCommand(`/api/name?type=out&ch=${c}&n=${encodeURIComponent(n)}`);
+        renderChannelLEDs();
+      });
+      div.querySelector(`[data-out-gain="${c}"]`).addEventListener('input', (e) => {
+        const v = parseInt(e.target.value);
+        state.xo_gn[c] = v;
+        document.getElementById(`outGainLbl${c}`).textContent = `${v >= 0 ? '+' : ''}${v} dB`;
+      });
+      div.querySelector(`[data-out-gain="${c}"]`).addEventListener('change', (e) => {
+        sendCommand(`/api/set?type=xo&ch=${c}&p=g&v=${parseInt(e.target.value)}`);
+        drawEqGraph();
+      });
+      div.querySelector(`[data-out-rt="${c}"]`).addEventListener('change', (e) => {
+        state.rt[c] = parseInt(e.target.value);
+        sendCommand(`/api/set?type=rt&ch=${c}&v=${state.rt[c]}`);
+      });
+      div.querySelector(`[data-out-dl="${c}"]`).addEventListener('change', (e) => {
+        const v = Math.max(0, Math.min(200, parseFloat(e.target.value) || 0));
+        state.dl[c] = v;
+        sendCommand(`/api/set?type=dl&ch=${c}&v=${v.toFixed(1)}`);
+      });
+      div.querySelector(`[data-out-phd="${c}"]`).addEventListener('change', (e) => {
+        const v = Math.max(0, Math.min(180, Math.round((parseInt(e.target.value) || 0) / 5) * 5));
+        state.phd[c] = v;
+        e.target.value = v;
+        sendCommand(`/api/set?type=phd&ch=${c}&v=${v}`);
+      });
+      div.querySelector(`[data-out-ph="${c}"]`).addEventListener('click', () => {
+        state.ph[c] = state.ph[c] ? 0 : 1;
+        sendCommand(`/api/set?type=ph&ch=${c}&v=${state.ph[c]}`);
+        renderMixer();
+      });
+      div.querySelector(`[data-out-mute="${c}"]`).addEventListener('click', () => {
+        state.out_mute[c] = state.out_mute[c] ? 0 : 1;
+        sendCommand(`/api/mute?type=out&ch=${c}`);
+        renderMixer();
+        renderChannelLEDs();
+      });
+      grid.appendChild(div);
+    }
+    updateMetersUI();
+  }
+
+  function updateMetersUI() {
+    for (let i = 0; i < 6; i++) {
+      const bar = document.getElementById(`meterBar${i}`);
+      if (!bar) continue;
+      const pct = Math.min(100, Math.max(0, state.peaks[i] * 100));
+      bar.style.width = pct.toFixed(1) + '%';
+    }
+    for (let i = 0; i < 2; i++) {
+      const el = document.getElementById(`inGrLed${i}`);
+      if (el) el.classList.toggle('on', !!state.inCompGr[i]);
+    }
+    for (let c = 0; c < 4; c++) {
+      const el = document.getElementById(`outGrLed${c}`);
+      if (el) el.classList.toggle('on', !!state.compGr[c]);
+    }
+  }
+
+  // ================= DYNAMICS VIEW =================
+  function renderDynamics() {
+    const ch = ui.selOutCh;
+    document.getElementById('dynCompTitle').textContent = `${state.out_n[ch]} Compressor / Limiter`;
+    document.getElementById('dynCompBadge').textContent = state.ct[ch] === 1 ? 'BYPASSED' : (state.cr[ch] >= 21 ? 'LIMITER (∞:1)' : `COMP ${state.cr[ch]}:1`);
+
+    const makeParamRow = (id, label, min, max, step, val, unit, onChg) => {
+      const row = document.createElement('div');
+      row.className = 'param-row';
+      row.innerHTML = `<label for="${id}">${label}</label><input id="${id}" type="range" class="hw-slider" min="${min}" max="${max}" step="${step}" value="${val}"><span style="font-family:var(--font-mono); font-size:10px; text-align:right;">${unit(val)}</span>`;
+      const inp = row.querySelector('input');
+      const sp = row.querySelector('span');
+      inp.addEventListener('input', () => { sp.textContent = unit(parseFloat(inp.value)); onChg(parseFloat(inp.value), false); });
+      inp.addEventListener('change', () => { onChg(parseFloat(inp.value), true); });
+      return row;
+    };
+
+    const oc = document.getElementById('dynCompControls');
+    oc.innerHTML = '';
+    oc.appendChild(makeParamRow('ocThr', 'Threshold', -60, 1, 1, state.ct[ch], v => v === 1 ? 'BYP' : `${v} dB`, (v, tx) => {
+      state.ct[ch] = v; drawCompCurve(); if (tx) { sendCommand(`/api/set?type=comp&ch=${ch}&p=thr&v=${v}`); renderDynamics(); }
+    }));
+    oc.appendChild(makeParamRow('ocRat', 'Ratio', 1, 21, 1, state.cr[ch], v => v >= 21 ? 'LIM' : `${v}:1`, (v, tx) => {
+      state.cr[ch] = v; drawCompCurve(); if (tx) { sendCommand(`/api/set?type=comp&ch=${ch}&p=rat&v=${v}`); renderDynamics(); }
+    }));
+    oc.appendChild(makeParamRow('ocMak', 'Makeup Gain', 0, 20, 1, state.cm[ch], v => `+${v} dB`, (v, tx) => {
+      state.cm[ch] = v; drawCompCurve(); if (tx) sendCommand(`/api/set?type=comp&ch=${ch}&p=mak&v=${v}`);
+    }));
+    oc.appendChild(makeParamRow('ocAtk', 'Attack', 1, 100, 1, state.ca[ch], v => `${v} ms`, (v, tx) => {
+      state.ca[ch] = v; if (tx) sendCommand(`/api/set?type=comp&ch=${ch}&p=atk&v=${v}`);
+    }));
+    oc.appendChild(makeParamRow('ocRel', 'Release', 10, 1000, 10, state.crel[ch], v => `${v} ms`, (v, tx) => {
+      state.crel[ch] = v; if (tx) sendCommand(`/api/set?type=comp&ch=${ch}&p=rel&v=${v}`);
+    }));
+
+    const gch = parseInt(document.getElementById('dynGateChSelect').value) || 0;
+    const gc = document.getElementById('dynGateControls');
+    gc.innerHTML = '';
+    gc.appendChild(makeParamRow('gThr', 'Threshold', -90, -10, 1, state.gth[gch], v => `${v} dB`, (v, tx) => {
+      state.gth[gch] = v; if (tx) sendCommand(`/api/set?type=gate&ch=${gch}&p=thr&v=${v}`);
+    }));
+    gc.appendChild(makeParamRow('gAtk', 'Attack', 1, 100, 1, state.gat[gch], v => `${v} ms`, (v, tx) => {
+      state.gat[gch] = v; if (tx) sendCommand(`/api/set?type=gate&ch=${gch}&p=atk&v=${v}`);
+    }));
+    gc.appendChild(makeParamRow('gRel', 'Release', 20, 1000, 10, state.gre[gch], v => `${v} ms`, (v, tx) => {
+      state.gre[gch] = v; if (tx) sendCommand(`/api/set?type=gate&ch=${gch}&p=rel&v=${v}`);
+    }));
+
+    const ich = parseInt(document.getElementById('dynInCompChSelect').value) || 0;
+    const ic = document.getElementById('dynInCompControls');
+    ic.innerHTML = '';
+    ic.appendChild(makeParamRow('icThr', 'Threshold', -60, 1, 1, state.ict[ich], v => v === 1 ? 'BYP' : `${v} dB`, (v, tx) => {
+      state.ict[ich] = v; if (tx) sendCommand(`/api/set?type=incomp&ch=${ich}&p=thr&v=${v}`);
+    }));
+    ic.appendChild(makeParamRow('icRat', 'Ratio', 1, 21, 1, state.icr[ich], v => v >= 21 ? 'LIM' : `${v}:1`, (v, tx) => {
+      state.icr[ich] = v; if (tx) sendCommand(`/api/set?type=incomp&ch=${ich}&p=rat&v=${v}`);
+    }));
+    ic.appendChild(makeParamRow('icMak', 'Makeup Gain', 0, 20, 1, state.icm[ich], v => `+${v} dB`, (v, tx) => {
+      state.icm[ich] = v; if (tx) sendCommand(`/api/set?type=incomp&ch=${ich}&p=mak&v=${v}`);
+    }));
+    ic.appendChild(makeParamRow('icAtk', 'Attack', 1, 100, 1, state.ica[ich], v => `${v} ms`, (v, tx) => {
+      state.ica[ich] = v; if (tx) sendCommand(`/api/set?type=incomp&ch=${ich}&p=atk&v=${v}`);
+    }));
+    ic.appendChild(makeParamRow('icRel', 'Release', 10, 1000, 10, state.icrel[ich], v => `${v} ms`, (v, tx) => {
+      state.icrel[ich] = v; if (tx) sendCommand(`/api/set?type=incomp&ch=${ich}&p=rel&v=${v}`);
+    }));
+
+    drawCompCurve();
+  }
+
+  function drawCompCurve() {
+    const canvas = document.getElementById('compCanvas');
+    const { w, h } = resizeCanvasHiDpi(canvas);
+    if (w < 40 || h < 40) return;
+    const ctx = canvas.getContext('2d');
+    const pad = 26;
+    const iw = w - pad * 2, ih = h - pad * 2;
+    const ch = ui.selOutCh;
+    const thr = state.ct[ch], rat = state.cr[ch] >= 21 ? 1000 : state.cr[ch], mak = state.cm[ch];
+
+    ctx.fillStyle = '#050709';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = '#26303d';
+    ctx.lineWidth = 1;
+    for (let db = -60; db <= 0; db += 15) {
+      const t = (db + 60) / 60;
+      const x = pad + t * iw, y = pad + (1 - t) * ih;
+      ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, pad + ih); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(pad + iw, y); ctx.stroke();
+      ctx.fillStyle = '#8b9ab0';
+      ctx.font = '9px Consolas, monospace';
+      ctx.fillText(db, x - 8, pad + ih + 12);
+      ctx.fillText(db, 4, y + 3);
+    }
+
+    // Unity diagonal
+    ctx.strokeStyle = '#3f4c5e';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(pad, pad + ih); ctx.lineTo(pad + iw, pad); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Active Transfer Curve
+    ctx.strokeStyle = '#18e2ff';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let db = -60; db <= 0; db += 1) {
+      let outDb = db;
+      if (thr !== 1 && db > thr) {
+        outDb = thr + (db - thr) / rat;
+      }
+      outDb = Math.max(-60, Math.min(0, outDb + mak));
+      const x = pad + ((db + 60) / 60) * iw;
+      const y = pad + (1 - (outDb + 60) / 60) * ih;
+      if (db === -60) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // ================= PRESET & TONE VIEW =================
+  function renderPresets() {
+    const grid = document.getElementById('presetGrid');
+    grid.innerHTML = '';
+    for (let i = 0; i < 8; i++) {
+      const slot = i + 1;
+      const card = document.createElement('div');
+      card.className = 'preset-slot';
+      card.innerHTML = `
+        <div class="preset-slot-hdr"><span>SLOT ${slot}</span></div>
+        <input type="text" maxlength="8" class="hw-input" value="${state.presetNames[i]}" data-pslot-name="${i}">
+        <div class="preset-btns">
+          <button class="mini-btn cyan-on" data-pslot-load="${slot}">LOAD</button>
+          <button class="mini-btn amber-on" data-pslot-save="${slot}">SAVE</button>
+        </div>
+      `;
+      card.querySelector(`[data-pslot-name="${i}"]`).addEventListener('change', (e) => {
+        const n = (e.target.value || `USER${slot}`).slice(0, 8).toUpperCase();
+        state.presetNames[i] = n;
+        sendCommand(`/api/preset?act=rename&slot=${slot}&name=${encodeURIComponent(n)}`);
+        showToast(`Slot ${slot} renamed: ${n}`);
+      });
+      card.querySelector(`[data-pslot-load="${slot}"]`).addEventListener('click', () => {
+        state.presetName = state.presetNames[i];
+        sendCommand(`/api/preset?act=load&slot=${slot}`);
+        renderChannelLEDs();
+        showToast(`Loaded Preset ${slot}: ${state.presetNames[i]}`);
+      });
+      card.querySelector(`[data-pslot-save="${slot}"]`).addEventListener('click', () => {
+        state.presetName = state.presetNames[i];
+        sendCommand(`/api/preset?act=save&slot=${slot}`);
+        renderChannelLEDs();
+        showToast(`Saved ke Preset ${slot}: ${state.presetNames[i]}`);
+      });
+      grid.appendChild(card);
+    }
+
+    const modeNames = ['OFF', 'PINK NOISE', 'SINE WAVE'];
+    const routeNames = ['ALL', 'IN A', 'IN B', 'OUT 1', 'OUT 2', 'OUT 3', 'OUT 4'];
+    document.getElementById('toneMode').value = state.tm;
+    document.getElementById('toneModeLbl').textContent = modeNames[state.tm] || 'OFF';
+    document.getElementById('toneStatusBadge').textContent = modeNames[state.tm] || 'OFF';
+    document.getElementById('toneStatusBadge').style.color = state.tm > 0 ? '#0e7490' : '#64748b';
+    document.getElementById('toneFreq').value = state.tf;
+    document.getElementById('toneFreqVal').textContent = state.tf + ' Hz';
+    document.getElementById('toneGain').value = state.tg;
+    document.getElementById('toneGainVal').textContent = state.tg + ' dB';
+    document.getElementById('toneRoute').value = state.tr;
+    document.getElementById('toneRouteLbl').textContent = routeNames[state.tr] || 'ALL';
+  }
+
+  // ================= MAIN RENDER & TAB SWITCHING =================
+  function switchTab(tabName) {
+    ui.tab = tabName;
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tabName));
+    document.getElementById('viewGraph').classList.toggle('active', tabName === 'inpeq' || tabName === 'outpeq');
+    document.getElementById('viewMixer').classList.toggle('active', tabName === 'mixer');
+    document.getElementById('viewDyn').classList.toggle('active', tabName === 'dyn');
+    document.getElementById('viewPreset').classList.toggle('active', tabName === 'preset');
+    renderAll();
+  }
+
+  function renderAll() {
+    renderChannelLEDs();
+    renderCenterBay();
+    renderPeqTable();
+    if (ui.tab === 'inpeq' || ui.tab === 'outpeq') {
+      requestAnimationFrame(drawEqGraph);
+    } else if (ui.tab === 'mixer') {
+      renderMixer();
+    } else if (ui.tab === 'dyn') {
+      renderDynamics();
+    } else if (ui.tab === 'preset') {
+      renderPresets();
+    }
+  }
+
+  // ================= EVENT BINDINGS =================
+  document.getElementById('btnWifiConnect').addEventListener('click', toggleWifiConnection);
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  document.getElementById('btnChMute').addEventListener('click', () => {
+    const isIn = ui.tab === 'inpeq';
+    if (isIn) {
+      state.in_mute[ui.selInCh] = state.in_mute[ui.selInCh] ? 0 : 1;
+      sendCommand(`/api/mute?type=in&ch=${ui.selInCh}`);
+    } else {
+      state.out_mute[ui.selOutCh] = state.out_mute[ui.selOutCh] ? 0 : 1;
+      sendCommand(`/api/mute?type=out&ch=${ui.selOutCh}`);
+    }
+    renderChannelLEDs();
+    if (ui.tab === 'mixer') renderMixer();
+  });
+
+  function toggleEqBypass() {
+    const isIn = ui.tab === 'inpeq';
+    if (isIn) {
+      const ch = ui.selInCh;
+      state.ineqb[ch] = state.ineqb[ch] ? 0 : 1;
+      sendCommand(`/api/set?type=ineqb&ch=${ch}&v=${state.ineqb[ch]}`);
+    } else {
+      const ch = ui.selOutCh;
+      state.eqb[ch] = state.eqb[ch] ? 0 : 1;
+      sendCommand(`/api/set?type=eqb&ch=${ch}&v=${state.eqb[ch]}`);
+    }
+    renderAll();
+  }
+  document.getElementById('btnEqBypass').addEventListener('click', toggleEqBypass);
+
+  document.getElementById('btnResetEq').addEventListener('click', () => {
+    const isIn = ui.tab === 'inpeq';
+    if (isIn) {
+      const ch = ui.selInCh;
+      state.ineqp[ch] = 0;
+      state.ineqf[ch] = [...DEF_EQ_FREQS];
+      state.ineqg[ch] = [0, 0, 0, 0, 0, 0, 0];
+      state.ineqq[ch] = [1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41];
+      state.ineqb[ch] = 0;
+      sendCommand(`/api/set?type=ineqp&ch=${ch}&v=0`);
+      showToast(`${state.in_n[ch]} EQ Reset ke FLAT`);
+    } else {
+      const ch = ui.selOutCh;
+      state.eqf[ch] = [...DEF_EQ_FREQS];
+      state.eq_gn[ch] = [0, 0, 0, 0, 0, 0, 0];
+      state.eqq[ch] = [1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41];
+      state.eqb[ch] = 0;
+      for (let b = 0; b < 7; b++) {
+        sendCommand(`/api/set?type=eq&ch=${ch}&b=${b}&p=f&v=${DEF_EQ_FREQS[b]}`);
+        sendCommand(`/api/set?type=eq&ch=${ch}&b=${b}&p=g&v=0`);
+        sendCommand(`/api/set?type=eq&ch=${ch}&b=${b}&p=q&v=1.41`);
+      }
+      sendCommand(`/api/set?type=eqb&ch=${ch}&v=0`);
+      showToast(`${state.out_n[ch]} EQ Reset ke FLAT`);
+    }
+    state.presetName = 'CUSTM';
+    renderAll();
+  });
+
+  document.getElementById('btnSyncDump').addEventListener('click', () => {
+    sendCommand('/api/dump');
+    showToast(ui.wifiConnected ? 'Meminta sinkronisasi dari ESP32-S3...' : 'Mode Simulator: hubungkan WIFI dulu untuk sync');
+  });
+
+  document.getElementById('btnToggleCompare').addEventListener('click', (e) => {
+    ui.showCompare = !ui.showCompare;
+    e.target.classList.toggle('on', ui.showCompare);
+    drawEqGraph();
+  });
+  document.getElementById('btnToggleRta').addEventListener('click', (e) => {
+    ui.showRta = !ui.showRta;
+    e.target.classList.toggle('on', ui.showRta);
+    drawEqGraph();
+  });
+  document.getElementById('btnToggleGrid').addEventListener('click', (e) => {
+    ui.showGrid = !ui.showGrid;
+    e.target.classList.toggle('on', ui.showGrid);
+    drawEqGraph();
+  });
+
+  document.getElementById('btnToggleLog').addEventListener('click', () => {
+    ui.logOpen = !ui.logOpen;
+    document.getElementById('wifiLogDrawer').classList.toggle('open', ui.logOpen);
+  });
+
+  // Copy Channel Modal
+  document.getElementById('btnCopyFrom').addEventListener('click', () => {
+    const isIn = ui.tab === 'inpeq';
+    const srcSel = document.getElementById('copySrcSelect');
+    const dstSel = document.getElementById('copyDstSelect');
+    document.getElementById('copyModalTitle').textContent = isIn ? 'Copy Input Channel' : 'Copy Output Channel';
+    const names = isIn ? state.in_n : state.out_n;
+    srcSel.innerHTML = names.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+    dstSel.innerHTML = names.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+    srcSel.value = isIn ? ui.selInCh : ui.selOutCh;
+    dstSel.value = isIn ? (ui.selInCh === 0 ? 1 : 0) : ((ui.selOutCh + 1) % 4);
+    document.getElementById('copyModal').style.display = 'flex';
+  });
+  const closeCopy = () => { document.getElementById('copyModal').style.display = 'none'; };
+  document.getElementById('btnCloseCopyModal').addEventListener('click', closeCopy);
+  document.getElementById('btnCancelCopy').addEventListener('click', closeCopy);
+  document.getElementById('btnExecuteCopy').addEventListener('click', () => {
+    const isIn = ui.tab === 'inpeq';
+    const s = parseInt(document.getElementById('copySrcSelect').value);
+    const d = parseInt(document.getElementById('copyDstSelect').value);
+    if (s === d) { showToast('Source dan Destination tidak boleh sama'); return; }
+    if (isIn) {
+      if (d === 0) state.vA = state.vB; else state.vB = state.vA;
+      state.idl[d] = state.idl[s];
+      state.gth[d] = state.gth[s]; state.gat[d] = state.gat[s]; state.gre[d] = state.gre[s];
+      state.ict[d] = state.ict[s]; state.icr[d] = state.icr[s]; state.icm[d] = state.icm[s];
+      state.ica[d] = state.ica[s]; state.icrel[d] = state.icrel[s];
+      state.ineqf[d] = [...state.ineqf[s]]; state.ineqg[d] = [...state.ineqg[s]]; state.ineqq[d] = [...state.ineqq[s]];
+      state.ineqb[d] = state.ineqb[s]; state.ineqp[d] = state.ineqp[s];
+      sendCommand(`/api/copy?type=in&src=${s}&dst=${d}`);
+    } else {
+      state.rt[d] = state.rt[s];
+      state.xfl[d] = state.xfl[s]; state.xfh[d] = state.xfh[s];
+      state.xt[d] = state.xt[s]; state.xth[d] = state.xth[s];
+      state.xo_gn[d] = state.xo_gn[s]; state.ph[d] = state.ph[s]; state.phd[d] = state.phd[s];
+      state.dl[d] = state.dl[s];
+      state.ct[d] = state.ct[s]; state.cr[d] = state.cr[s]; state.cm[d] = state.cm[s];
+      state.ca[d] = state.ca[s]; state.crel[d] = state.crel[s];
+      state.eqf[d] = [...state.eqf[s]]; state.eq_gn[d] = [...state.eq_gn[s]]; state.eqq[d] = [...state.eqq[s]];
+      state.eqb[d] = state.eqb[s];
+      sendCommand(`/api/copy?type=out&src=${s}&dst=${d}`);
+    }
+    state.presetName = 'CUSTM';
+    closeCopy();
+    renderAll();
+    showToast('Setting channel berhasil disalin');
+  });
+
+  // Dynamics selects
+  document.getElementById('dynGateChSelect').addEventListener('change', renderDynamics);
+  document.getElementById('dynInCompChSelect').addEventListener('change', renderDynamics);
+
+  // Tone Generator controls
+  document.getElementById('toneMode').addEventListener('change', (e) => {
+    state.tm = parseInt(e.target.value);
+    sendCommand(`/api/set?type=tone&p=m&v=${state.tm}`);
+    renderPresets();
+  });
+  document.getElementById('toneFreq').addEventListener('input', (e) => {
+    state.tf = parseInt(e.target.value);
+    document.getElementById('toneFreqVal').textContent = state.tf + ' Hz';
+  });
+  document.getElementById('toneFreq').addEventListener('change', (e) => {
+    sendCommand(`/api/set?type=tone&p=f&v=${parseInt(e.target.value)}`);
+  });
+  document.getElementById('toneGain').addEventListener('input', (e) => {
+    state.tg = parseInt(e.target.value);
+    document.getElementById('toneGainVal').textContent = state.tg + ' dB';
+  });
+  document.getElementById('toneGain').addEventListener('change', (e) => {
+    sendCommand(`/api/set?type=tone&p=g&v=${parseInt(e.target.value)}`);
+  });
+  document.getElementById('toneRoute').addEventListener('change', (e) => {
+    state.tr = parseInt(e.target.value);
+    sendCommand(`/api/set?type=tone&p=r&v=${state.tr}`);
+    renderPresets();
+  });
+
+  // Backup / Restore JSON
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    const out = { ...state };
+    delete out.peaks; delete out.rtaA; delete out.rtaB;
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dlms_${state.presetName.toLowerCase()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('File JSON berhasil diexport');
+  });
+  document.getElementById('btnImportJson').addEventListener('click', () => {
+    document.getElementById('importFileInput').click();
+  });
+  document.getElementById('importFileInput').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const obj = JSON.parse(reader.result);
+        applyFirmwareDump(obj);
+        showToast('Konfigurasi JSON berhasil diimport');
+      } catch (err) {
+        showToast('Format JSON tidak valid');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+  document.getElementById('btnResetDefaults').addEventListener('click', () => {
+    state = createDefaultState();
+    persistLocal();
+    renderAll();
+    showToast('Tampilan direset ke default firmware');
+  });
+
+  window.addEventListener('resize', () => {
+    if (ui.tab === 'inpeq' || ui.tab === 'outpeq') drawEqGraph();
+    if (ui.tab === 'dyn') drawCompCurve();
+  });
+
+  // Subtle demo meter animation when NOT connected to hardware
+  setInterval(() => {
+    if (ui.wifiConnected) return;
+    const t = Date.now() / 1000;
+    if (ui.showRta && (ui.tab === 'inpeq' || ui.tab === 'outpeq')) {
+      for (let i = 0; i < 31; i++) {
+        const wave = -48 + 18 * Math.sin(t * 1.4 + i * 0.35) + 6 * Math.sin(t * 3.1 - i * 0.2);
+        state.rtaA[i] = Math.min(-6, Math.max(-59, wave));
+        state.rtaB[i] = Math.min(-6, Math.max(-59, wave - 2));
+      }
+      drawEqGraph();
+    }
+    if (ui.tab === 'mixer') {
+      for (let i = 0; i < 6; i++) {
+        state.peaks[i] = 0.28 + 0.22 * Math.abs(Math.sin(t * (1.8 + i * 0.35)));
+      }
+      updateMetersUI();
+    }
+  }, 110);
+
+  // Boot
+  updateWifiBadge();
+  renderAll();
+  logRemote('SYS', 'DLMS IIR BASIC Web Remote siap. Wi-Fi SSID: PC REMOTE');
+})();
+</script>
+</body>
+</html>
